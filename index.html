@@ -1,0 +1,1977 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Trò chơi hợp âm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Music&display=swap" rel="stylesheet" />
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+</style>
+<style>
+  /* ---------------------------------------------------------------
+     Trò chơi hợp âm — bản iPhone dọc.
+     Một màn hình chơi trọn vẹn, không cuộn: chiều cao lấy theo
+     khung nhìn thấy thật (--app-h, JS đo visualViewport) chứ không
+     theo màn hình trần, vì Safari và thanh của máy chủ ăn mất một
+     phần chiều cao. Khay nốt là phần co giãn duy nhất; mọi thứ khác
+     giữ cỡ đọc được, và các mốc max-height nén phần khung trước khi
+     đụng tới cỡ nốt.
+     --------------------------------------------------------------- */
+  :root{
+    color-scheme: light dark;
+    --bg:#e6eaff;
+    --bg-dot:#c9d2ff;
+    --ink:#211d52;
+    --muted:#5d5a8f;
+    --card:#ffffff;
+    --line:#d6dbf6;
+    --violet:#5b3df0;
+    --violet-deep:#4627c8;
+    --yellow:#ffc531;
+    --coral:#ff5d5d;
+    --green:#12b76a;
+    --green-deep:#07834c;
+    --red:#f04438;
+    --tile-ink:#211d52;
+    --slot-bg:#ffffff;
+    --slot-dash:#a9b2e8;
+    --soft:#eef0ff;
+    --paper:#fffdf7;
+    --paper-ink:#211d3d;
+    --shadow:0 3px 0 rgba(33,29,82,.14), 0 12px 26px rgba(33,29,82,.10);
+    --app-h:100dvh;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141130;
+      --bg-dot:#251f58;
+      --ink:#f2f0ff;
+      --muted:#b6b1e4;
+      --card:#211b4e;
+      --line:#38306f;
+      --violet:#6d4dff;
+      --violet-deep:#5638e0;
+      --slot-bg:#1b1650;
+      --slot-dash:#5a519e;
+      --soft:#2a2370;
+      --shadow:0 3px 0 rgba(0,0,0,.35), 0 12px 26px rgba(0,0,0,.30);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink); overflow:hidden;
+    font-family:"Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background-color:var(--bg);
+    background-image:radial-gradient(var(--bg-dot) 1.6px, transparent 1.7px);
+    background-size:22px 22px;
+  }
+  button{font:inherit; color:inherit; cursor:pointer; border:0; background:none}
+  button:focus-visible{outline:3px solid var(--yellow); outline-offset:2px}
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+  [hidden]{display:none !important}
+
+  main{
+    position:relative;
+    height:var(--app-h);
+    max-width:440px; margin:0 auto;
+    display:flex; flex-direction:column; gap:9px;
+    padding:
+      max(env(safe-area-inset-top, 0px), 10px)
+      max(env(safe-area-inset-right, 0px), 14px)
+      max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 10px)
+      max(env(safe-area-inset-left, 0px), 14px);
+  }
+
+  /* ---------- thanh trên: điểm, chuỗi, nhạc ---------- */
+  .topbar{display:flex; align-items:center; gap:8px; flex:0 0 auto}
+  .chip{
+    display:flex; align-items:center; gap:6px; height:40px; padding:0 14px;
+    background:var(--card); border:1.5px solid var(--line); border-radius:999px;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:18px;
+    box-shadow:0 2px 0 rgba(33,29,82,.10);
+  }
+  .chip svg{width:19px; height:19px; flex:0 0 auto}
+  .chip .chip-label{font-family:"Be Vietnam Pro", sans-serif; font-weight:600; font-size:11.5px; color:var(--muted)}
+  .chip.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+  .spacer{flex:1}
+  .music-btn{
+    display:flex; align-items:center; gap:7px; height:40px; padding:0 13px;
+    background:var(--card); border:1.5px solid var(--line); border-radius:999px;
+    font-weight:700; font-size:13.5px; box-shadow:0 2px 0 rgba(33,29,82,.10);
+  }
+  .music-btn svg{width:17px; height:17px}
+  .music-btn .state{
+    font-size:11px; font-weight:800; padding:2.5px 8px; border-radius:999px;
+    background:var(--green); color:#fff;
+  }
+  .music-btn[aria-pressed="false"]{color:var(--muted)}
+  .music-btn[aria-pressed="false"] .state{background:var(--line); color:var(--muted)}
+  .music-btn.playing svg{animation:bob 1s ease-in-out infinite}
+
+  /* ---------- chọn mức ---------- */
+  .levels{
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; flex:0 0 auto;
+    background:var(--card); border:1.5px solid var(--line); border-radius:18px; padding:4px;
+    box-shadow:0 2px 0 rgba(33,29,82,.08);
+  }
+  .level-btn{
+    border-radius:14px; padding:5px 2px 6px; text-align:center; line-height:1.15;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:16.5px;
+    color:var(--muted); transition:background .15s, color .15s;
+  }
+  .level-btn small{
+    display:block; font-family:"Be Vietnam Pro", sans-serif; font-weight:600;
+    font-size:10.5px; margin-top:1px; opacity:.85; white-space:nowrap;
+  }
+  .level-btn[aria-pressed="true"]{background:var(--yellow); color:#211d52; box-shadow:0 2.5px 0 rgba(160,110,0,.45)}
+
+  /* ---------- kiểu chơi: thong thả / tính giờ ---------- */
+  .modes{
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; flex:0 0 auto;
+    background:var(--card); border:1.5px solid var(--line); border-radius:16px; padding:4px;
+    box-shadow:0 2px 0 rgba(33,29,82,.08);
+  }
+  .mode-btn{
+    height:37px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:5px;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:14.5px;
+    color:var(--muted); transition:background .15s, color .15s; white-space:nowrap;
+  }
+  .mode-btn svg{width:15px; height:15px; flex:0 0 auto}
+  .mode-btn[aria-pressed="true"]{background:var(--violet); color:#fff; box-shadow:0 2.5px 0 var(--violet-deep)}
+
+  /* ---------- đồng hồ vòng tính giờ ---------- */
+  .timer-row{
+    display:flex; align-items:center; gap:10px; flex:0 0 auto;
+    background:var(--card); border:1.5px solid var(--line); border-radius:18px;
+    padding:6px 8px 6px 14px; box-shadow:0 2px 0 rgba(33,29,82,.08);
+  }
+  .timer-num{
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800;
+    font-size:31px; line-height:1; min-width:66px; font-variant-numeric:tabular-nums;
+  }
+  .timer-track{flex:1; height:13px; background:var(--line); border-radius:999px; overflow:hidden}
+  .timer-fill{
+    height:100%; width:100%; background:var(--green); border-radius:999px;
+    transition:width .12s linear, background .25s;
+  }
+  .timer-row.low .timer-fill{background:var(--yellow)}
+  .timer-row.urgent{border-color:var(--red); animation:urgent-pulse .5s ease-in-out infinite alternate}
+  .timer-row.urgent .timer-num{color:var(--red)}
+  .timer-row.urgent .timer-fill{background:var(--red)}
+  .timer-delta{
+    min-width:42px; text-align:center; font-weight:800; font-size:15px; opacity:0;
+    font-variant-numeric:tabular-nums;
+  }
+  .timer-delta.plus{color:var(--green-deep)}
+  .timer-delta.minus{color:var(--red)}
+  .timer-delta.show{animation:delta-pop .9s cubic-bezier(.2,1.4,.4,1)}
+  @media (prefers-color-scheme: dark){ .timer-delta.plus{color:#3ddc8e} .timer-delta.minus{color:#ff8a7a} }
+  .pause-btn{
+    width:40px; height:40px; flex:0 0 auto; border-radius:50%;
+    display:grid; place-items:center; background:var(--soft); color:var(--ink);
+  }
+  .pause-btn svg{width:17px; height:17px}
+  @keyframes urgent-pulse{from{box-shadow:0 2px 0 rgba(33,29,82,.08)} to{box-shadow:0 0 0 4px rgba(240,68,56,.35)}}
+  @keyframes delta-pop{0%{opacity:0; transform:translateY(7px) scale(.8)} 25%{opacity:1; transform:none} 75%{opacity:1} 100%{opacity:0; transform:translateY(-6px)}}
+
+  .lives{flex:0 0 auto; font-size:17px; letter-spacing:2px; color:var(--red); line-height:1; white-space:nowrap}
+  .lives .lost{opacity:.22}
+  .seconds{display:flex; align-items:center; gap:6px; background:var(--soft); border-radius:15px; padding:7px 10px; flex:0 0 auto}
+  .seconds-label{font-size:11.5px; font-weight:800; color:var(--muted); line-height:1.2; flex:0 0 52px}
+  .sec-btn{
+    flex:1; height:38px; border-radius:11px; background:var(--card);
+    border:1.5px solid var(--line); color:var(--muted);
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:16px;
+  }
+  .sec-btn[aria-pressed="true"]{background:var(--violet); color:#fff; border-color:var(--violet); box-shadow:0 2.5px 0 var(--violet-deep)}
+  .panel-clock.small{width:56px; height:56px}
+  .panel-clock.small svg{width:32px; height:32px}
+  .stats.four{grid-template-columns:1fr 1fr 1fr 1fr; gap:6px}
+  .stats.four .stat b{font-size:24px}
+  .slot.missed{
+    border:2.5px solid var(--red); background:var(--coral); color:#fff;
+    box-shadow:0 3px 0 var(--red); animation:slot-in .45s cubic-bezier(.2,1.7,.4,1);
+  }
+  .tray .tile.missed{
+    background:var(--yellow); color:#211d52; --tile-edge:#c9930a;
+    box-shadow:0 4px 0 #c9930a, 0 0 0 3px var(--red);
+  }
+  .tile.missed::after{
+    content:"!"; position:absolute; top:5px; right:11px;
+    font-size:16px; font-weight:800; font-family:"Be Vietnam Pro", sans-serif; color:var(--red);
+  }
+  .tile.dim{opacity:.32}
+  .history-mark.timeout{background:var(--red)}
+
+  /* ---------- bảng bắt đầu / tạm dừng / kết thúc ---------- */
+  .panel{
+    flex:1; min-height:0; display:flex; flex-direction:column; gap:11px;
+    background:var(--card); border:1.5px solid var(--line); border-radius:24px;
+    padding:16px; box-shadow:var(--shadow);
+    animation:tile-in .4s cubic-bezier(.2,1.3,.4,1);
+  }
+  .panel-clock{
+    width:74px; height:74px; margin:2px auto 0; border-radius:50%; flex:0 0 auto;
+    display:grid; place-items:center; background:var(--yellow); color:#211d52;
+    box-shadow:0 4px 0 #c9930a;
+  }
+  .panel-clock svg{width:42px; height:42px}
+  .panel h2{
+    margin:0; text-align:center; line-height:1.1;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:29px;
+  }
+  .panel-sub{margin:0; text-align:center; color:var(--muted); font-size:14px; font-weight:600; line-height:1.4}
+  .panel-sub strong{color:var(--ink)}
+  .rules{display:flex; flex-direction:column; gap:7px}
+  .rule{
+    display:flex; align-items:center; gap:11px; background:var(--soft);
+    border-radius:15px; padding:9px 13px; font-size:14.5px; font-weight:600; line-height:1.3;
+  }
+  .rule-badge{
+    flex:0 0 auto; min-width:52px; text-align:center; padding:4px 7px; border-radius:999px;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:15px; color:#fff;
+  }
+  .rule-badge.plus{background:var(--green)}
+  .rule-badge.minus{background:var(--red)}
+  .rule-badge.plain{background:var(--violet)}
+  .panel-spacer{flex:1; min-height:0}
+  .panel-actions{display:flex; flex-direction:column; gap:8px; flex:0 0 auto}
+  .panel-actions .action-btn{flex:0 0 auto; width:100%}
+  .panel-actions .action-btn.primary{flex:0 0 auto; height:56px; font-size:19px}
+  .stats{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; flex:0 0 auto}
+  .stat{background:var(--soft); border-radius:16px; padding:9px 4px 8px; text-align:center}
+  .stat b{
+    display:block; font-family:"Baloo 2", "Be Vietnam Pro", sans-serif;
+    font-weight:800; font-size:28px; line-height:1;
+  }
+  .stat span{display:block; margin-top:3px; font-size:10.5px; font-weight:700; color:var(--muted); line-height:1.25}
+  .history-title{margin:0; font-size:13px; font-weight:800; color:var(--muted); flex:0 0 auto}
+  .history{
+    flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    display:flex; flex-direction:column; gap:7px; padding-right:2px;
+  }
+  .history-item{border:1.5px solid var(--line); border-radius:16px; overflow:hidden; flex:0 0 auto}
+  .history-btn{
+    width:100%; display:flex; align-items:center; gap:10px; text-align:left;
+    padding:8px 12px; min-height:50px;
+  }
+  .history-mark{
+    width:27px; height:27px; flex:0 0 auto; border-radius:50%; display:grid; place-items:center;
+    font-size:14px; font-weight:800; color:#fff; background:var(--green);
+  }
+  .history-mark.skipped{background:var(--yellow); color:#211d52}
+  .history-mark.unfinished{background:var(--coral)}
+  .history-symbol{
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:20px;
+    min-width:74px; white-space:nowrap;
+  }
+  .history-symbol .acc{font-size:.82em}
+  .history-notes{flex:1; min-width:0; font-size:13px; font-weight:700; color:var(--muted); line-height:1.3}
+  .history-notes .acc{font-size:.82em}
+  .history-chev{color:var(--muted); font-weight:800; transition:transform .2s}
+  .history-btn[aria-expanded="true"] .history-chev{transform:rotate(180deg)}
+  .history-detail{padding:0 10px 10px}
+  .history-staff{
+    height:158px; background:var(--paper); border-radius:14px; border:1.5px solid var(--line);
+    display:grid; place-items:center; padding:4px 8px;
+  }
+  .history-staff svg{width:100%; height:100%}
+  .history-listen{width:100%; margin-top:7px; height:42px}
+
+  /* ---------- thẻ hợp âm ---------- */
+  .chord-card{
+    position:relative; overflow:hidden; flex:0 0 auto;
+    display:flex; align-items:center; gap:10px;
+    background-color:var(--violet);
+    /* năm dòng khuông mờ chạy sau thẻ */
+    background-image:repeating-linear-gradient(to bottom, transparent 0 15px, rgba(255,255,255,.16) 15px 16.5px);
+    background-position:0 18px;
+    color:#fff; border-radius:24px; padding:14px 18px 13px;
+    box-shadow:0 4px 0 var(--violet-deep), 0 16px 30px rgba(70,39,200,.28);
+  }
+  .chord-card::after{ /* nốt nhạc trang trí, nghiêng ở góc */
+    content:"♪"; position:absolute; right:64px; top:-14px;
+    font-size:74px; color:rgba(255,255,255,.14); transform:rotate(14deg);
+    font-family:"Noto Music", serif; pointer-events:none;
+  }
+  .chord-card.shake{animation:shake .4s}
+  .chord-main{flex:1; min-width:0; position:relative; z-index:1}
+  .chord-prompt{margin:0; font-size:12.5px; font-weight:700; color:rgba(255,255,255,.82); white-space:nowrap}
+  .chord-symbol{
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800;
+    font-size:62px; line-height:1.02; letter-spacing:.5px; white-space:nowrap;
+    text-shadow:0 3px 0 rgba(33,20,110,.35);
+  }
+  .chord-symbol.long{font-size:50px}
+  .chord-symbol.xlong{font-size:42px}
+  .chord-symbol .acc{font-size:.82em}
+  .chord-vn{font-size:14.5px; font-weight:600; color:rgba(255,255,255,.94); line-height:1.25}
+  .chord-meta{
+    font-size:13px; font-weight:700; color:var(--yellow); line-height:1.3; min-height:17px;
+  }
+  .chord-side{
+    position:relative; z-index:1; flex:0 0 auto;
+    display:flex; flex-direction:column; align-items:flex-end; gap:10px;
+  }
+  .round-badge{
+    font-size:11.5px; font-weight:800; padding:3px 10px; border-radius:999px;
+    background:rgba(255,255,255,.20); color:#fff; white-space:nowrap;
+  }
+  .listen-btn{
+    display:flex; align-items:center; gap:6px; height:44px; padding:0 15px;
+    background:#fff; color:var(--violet-deep); border-radius:999px;
+    font-weight:800; font-size:14px; box-shadow:0 3px 0 rgba(33,20,110,.40);
+  }
+  .listen-btn svg{width:18px; height:18px}
+  .listen-btn:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(33,20,110,.40)}
+
+  /* ---------- ô đáp án ---------- */
+  .slots{display:flex; justify-content:center; gap:8px; flex:0 0 auto; padding:1px 2px 0}
+  .slot-wrap{flex:1; max-width:68px; text-align:center}
+  .slot{
+    height:56px; border-radius:16px; display:flex; align-items:center; justify-content:center;
+    background:var(--slot-bg); border:2.5px dashed var(--slot-dash);
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:26px;
+    color:var(--slot-dash);
+  }
+  .slot .acc{font-size:.82em}
+  .slot.filled{
+    border:2.5px solid var(--green-deep); background:var(--green); color:#fff;
+    box-shadow:0 3px 0 var(--green-deep);
+    animation:slot-in .45s cubic-bezier(.2,1.7,.4,1);
+  }
+  .slot-degree{height:17px; font-size:11.5px; font-weight:700; color:var(--muted); margin-top:2px}
+
+  .feedback{
+    flex:0 0 auto; height:25px; margin:0; text-align:center;
+    font-size:15px; font-weight:700; color:var(--muted);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .feedback.good{color:var(--green-deep)}
+  .feedback.bad{color:var(--red)}
+  @media (prefers-color-scheme: dark){ .feedback.good{color:#3ddc8e} .feedback.bad{color:#ff8a7a} }
+
+  /* ---------- sân chơi: khay nốt / phần hiện đáp án ---------- */
+  .stage{flex:1; min-height:0; display:flex; flex-direction:column}
+  .tray{
+    flex:1; min-height:0; display:grid;
+    grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr); gap:10px;
+  }
+  .tile{
+    position:relative; border-radius:20px; min-height:44px;
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:31px;
+    color:var(--tile-ink);
+    box-shadow:0 4px 0 var(--tile-edge, rgba(33,29,82,.25));
+    transition:transform .08s, box-shadow .08s, opacity .2s, background .2s;
+    animation:tile-in .4s cubic-bezier(.2,1.4,.4,1) backwards;
+  }
+  .tile .acc{font-size:.82em}
+  .tile:active:not(:disabled){transform:translateY(3px); box-shadow:0 1px 0 var(--tile-edge, rgba(33,29,82,.25))}
+  .tile.c0{background:#ffe08a; --tile-edge:#d9a51f}
+  .tile.c1{background:#a8ecd9; --tile-edge:#3cbfa3}
+  .tile.c2{background:#ffc4d1; --tile-edge:#f08aa5}
+  .tile.c3{background:#b3d7ff; --tile-edge:#6ea8ec}
+  .tile.c4{background:#d9c8ff; --tile-edge:#a586ec}
+  .tile.c5{background:#ffd2a8; --tile-edge:#eda25e}
+  .tile.correct{
+    background:var(--green); color:#fff; --tile-edge:var(--green-deep);
+    animation:pop .4s cubic-bezier(.2,1.7,.4,1);
+  }
+  .tile.correct::after{
+    content:"✓"; position:absolute; top:5px; right:10px;
+    font-size:16px; font-weight:800; font-family:"Be Vietnam Pro", sans-serif;
+  }
+  .tile.wrong{
+    background:var(--line); color:var(--muted); --tile-edge:rgba(33,29,82,.12);
+    opacity:.55; box-shadow:0 2px 0 rgba(33,29,82,.12);
+  }
+  .tile.wrong::after{
+    content:"✕"; position:absolute; top:5px; right:10px;
+    font-size:14px; font-weight:800; font-family:"Be Vietnam Pro", sans-serif; color:var(--red);
+  }
+  .tile.shake{animation:shake .38s}
+  .tile:disabled{cursor:default}
+
+  .reveal{flex:1; min-height:0; display:flex; flex-direction:column; gap:8px}
+  .reveal[hidden], .tray[hidden]{display:none}
+  .reveal-line{
+    flex:0 0 auto; text-align:center; font-weight:800; font-size:16px;
+  }
+  .reveal-line .formula{color:var(--muted); font-weight:700; font-size:13.5px}
+  .staff-paper{
+    flex:1; min-height:0; background:var(--paper); border-radius:20px;
+    border:1.5px solid var(--line); box-shadow:var(--shadow);
+    display:grid; place-items:center; padding:6px 10px;
+    animation:tile-in .45s cubic-bezier(.2,1.3,.4,1);
+  }
+  .staff-paper svg{width:100%; height:100%}
+  .staff-line{stroke:#3a3f4a; stroke-width:1.1}
+  .barline{stroke:#2b2f36}
+  .ledger{stroke:#3a3f4a; stroke-width:1.3}
+  .clef, .accidental{fill:#1b1e24; font-family:"Noto Music","Apple Symbols","Segoe UI Symbol",serif}
+  .notehead{fill:var(--paper); stroke:#16181f; stroke-width:2.6}
+  .note-label{font-family:"Be Vietnam Pro", sans-serif; font-weight:800; font-size:16px; fill:#33305e}
+  .label-leader{stroke:#b9b3a4; stroke-width:1; stroke-dasharray:2 3}
+
+  /* ---------- hàng nút dưới ---------- */
+  .actions{display:flex; gap:10px; flex:0 0 auto}
+  .actions[hidden]{display:none}
+  .action-btn{
+    flex:1; height:50px; border-radius:16px; font-weight:800; font-size:15px;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    background:var(--card); border:1.5px solid var(--line);
+    box-shadow:0 3px 0 rgba(33,29,82,.14);
+  }
+  .action-btn svg{width:18px; height:18px}
+  .action-btn:active:not(:disabled){transform:translateY(2px); box-shadow:0 1px 0 rgba(33,29,82,.14)}
+  .action-btn:disabled{opacity:.45; cursor:default}
+  .action-btn.primary{
+    flex:1.5; background:var(--yellow); color:#211d52; border-color:#e3aa12;
+    box-shadow:0 3.5px 0 #c9930a; font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-size:18px;
+  }
+
+  .confetti{
+    position:absolute; top:-8px; z-index:5; pointer-events:none;
+    font-family:"Noto Music", serif; font-weight:700; line-height:1;
+  }
+
+  @keyframes pop{0%{transform:scale(.82)} 60%{transform:scale(1.12)} 100%{transform:scale(1)}}
+  @keyframes slot-in{0%{transform:scale(.6) rotate(-6deg)} 100%{transform:scale(1) rotate(0)}}
+  @keyframes tile-in{0%{transform:translateY(14px) scale(.94); opacity:0} 100%{transform:none; opacity:1}}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)}
+    40%{transform:translateX(7px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)}
+  }
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)} 50%{transform:translateY(-2.5px) rotate(6deg)}}
+
+  /* Khung thật trên iPhone ngắn hơn màn hình trần (thanh Safari, thanh
+     của máy chủ): nén khung và thẻ trước, giữ ô nốt cỡ ngón tay. */
+  @media (max-height:680px){
+    main{gap:7px}
+    .chip, .music-btn{height:37px}
+    .level-btn{font-size:15.5px; padding:4px 2px 5px}
+    .mode-btn{height:34px; font-size:14.5px}
+    .timer-num{font-size:27px; min-width:60px}
+    .panel{padding:13px; gap:9px}
+    .panel-clock{width:60px; height:60px}
+    .panel-clock svg{width:34px; height:34px}
+    .panel h2{font-size:26px}
+    .chord-card{padding:10px 16px 9px; border-radius:20px}
+    .chord-symbol{font-size:52px}
+    .chord-symbol.long{font-size:44px}
+    .chord-symbol.xlong{font-size:37px}
+    .slot{height:50px; font-size:24px; border-radius:14px}
+    .tile{font-size:28px; border-radius:17px}
+    .tray{gap:8px}
+    .action-btn{height:46px}
+  }
+  @media (max-height:580px){
+    .chord-prompt{display:none}
+    .chord-symbol{font-size:44px}
+    .chord-symbol.long{font-size:38px}
+    .chord-symbol.xlong{font-size:33px}
+    .chord-vn{font-size:13px}
+    .listen-btn{height:40px}
+    .slot{height:45px; font-size:22px}
+    .slot-degree{height:15px; font-size:10.5px}
+    .feedback{height:22px; font-size:14px}
+    .tile{font-size:25px}
+    .level-btn small{display:none}
+    .level-btn{padding:7px 2px}
+    .mode-btn{height:32px}
+    .panel-clock{display:none}
+    .rule{padding:7px 11px; font-size:13.5px}
+    .stat b{font-size:24px}
+  }
+  @media (max-width:360px){
+    .chip{padding:0 10px}
+    .chip .chip-label{display:none}
+    .mode-btn{font-size:13px; gap:4px}
+    .mode-btn svg{width:13px; height:13px}
+    .timer-num{min-width:58px}
+    .music-btn{padding:0 10px}
+    .chord-symbol{font-size:54px}
+    .chord-symbol.long{font-size:44px}
+    .chord-symbol.xlong{font-size:37px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="topbar">
+    <div class="chip" id="scoreChip" title="Điểm">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc531" stroke="#d99a06" stroke-width="1.2" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>
+      <span class="chip-label">Điểm</span><span id="score">0</span>
+    </div>
+    <div class="chip" id="streakChip" title="Chuỗi hợp âm hoàn hảo liên tiếp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff7a3d" d="M12 2c.6 3.2-.7 4.9-2 6.4C8.7 10 7.4 11.4 7.4 13.6A4.9 4.9 0 0 0 12.3 18.5a4.9 4.9 0 0 0 4.9-4.9c0-1.5-.6-2.7-1.4-3.8-.3 1-.9 1.7-1.8 2.1.3-3.4-.5-7.4-2-9.9zM12 22a7 7 0 0 1-7-7c0-2.9 1.6-5 3.1-6.8C9.7 6.3 11.2 4.4 11.4 1.6c3.4 2.3 5.4 5.7 5.5 9.5.6-.5 1-1.1 1.3-1.9 1.7 1.6 2.8 3.6 2.8 5.8a7 7 0 0 1-7 7z" transform="scale(.92) translate(1,1)"/></svg>
+      <span class="chip-label">Chuỗi</span><span id="streak">0</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="music-btn" id="musicBtn" aria-pressed="true" aria-label="Nhạc nền">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5V6l11-2.2V16a3.5 3.5 0 1 1-2-3.16V6.1L11 7.6v11.4a3.5 3.5 0 1 1-2-.5z"/></svg>
+      Nhạc <span class="state" id="musicState">Bật</span>
+    </button>
+  </div>
+
+  <nav class="levels" id="levels" aria-label="Mức độ"></nav>
+
+  <nav class="modes" id="modes" aria-label="Kiểu chơi">
+    <button class="mode-btn" id="relaxBtn" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 4C11 4 5 9 4.4 17.1c-.1 1 .2 2 .8 2.7L4 21l1.4 1 1.2-1.6c.7.4 1.5.6 2.4.6C17 21 20 13 20 4zM7 18c0-4.5 3-8.5 8-10-3.6 2.3-6 5.8-6.5 10H7z"/></svg>
+      Thong thả
+    </button>
+    <button class="mode-btn" id="timedBtn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 2h6v2.2h-2.1v1.6a8 8 0 1 1-1.8 0V4.2H9V2zm3 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm.9 2.2v3.9l3 1.8-1 1.6-3.9-2.4v-4.9h1.9z"/></svg>
+      60 giây
+    </button>
+    <button class="mode-btn" id="countBtn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2h12v2.4l-3.6 5.4a3.4 3.4 0 0 0 0 4.4L18 19.6V22H6v-2.4l3.6-5.4a3.4 3.4 0 0 0 0-4.4L6 4.4V2zm3.2 2.4 2.8 4.2 2.8-4.2H9.2zm0 15.2h5.6L12 15.4l-2.8 4.2z"/></svg>
+      Đếm ngược
+    </button>
+  </nav>
+
+  <div class="timer-row" id="timerRow" hidden>
+    <span class="timer-num" id="timerNum" role="timer" aria-label="Thời gian còn lại">1:00</span>
+    <div class="timer-track" aria-hidden="true"><div class="timer-fill" id="timerFill"></div></div>
+    <span class="timer-delta" id="timerDelta" aria-hidden="true"></span>
+    <span class="lives" id="lives" hidden></span>
+    <button class="pause-btn" id="pauseBtn" aria-label="Tạm dừng">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.6v14H7zm6.4 0H17v14h-3.6z"/></svg>
+    </button>
+  </div>
+
+  <section class="panel" id="panel" hidden></section>
+
+  <section class="chord-card" id="chordCard">
+    <div class="chord-main">
+      <p class="chord-prompt">Gồm những nốt nào?</p>
+      <div class="chord-symbol" id="chordSymbol"></div>
+      <div class="chord-vn" id="chordVn"></div>
+      <div class="chord-meta" id="chordMeta"></div>
+    </div>
+    <div class="chord-side">
+      <span class="round-badge" id="roundBadge">Câu 1</span>
+      <button class="listen-btn" id="listenBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4zm12.2 2.5a3.4 3.4 0 0 0-1.9-3.05v6.1A3.4 3.4 0 0 0 16.2 12zm-1.9-6.6v2.1a5.6 5.6 0 0 1 0 9v2.1a7.7 7.7 0 0 0 0-13.2z"/></svg>
+        Nghe thử
+      </button>
+    </div>
+  </section>
+
+  <section class="slots" id="slots" aria-label="Các nốt đã tìm được"></section>
+  <p class="feedback" id="feedback" aria-live="polite"></p>
+
+  <section class="stage" id="stage">
+    <div class="tray" id="tray" aria-label="Khay nốt"></div>
+    <div class="reveal" id="reveal" hidden>
+      <div class="reveal-line" id="revealLine"></div>
+      <div class="staff-paper" id="staffPaper"></div>
+    </div>
+  </section>
+
+  <div class="actions" id="playActions">
+    <button class="action-btn" id="hintBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc531" stroke="#d99a06" stroke-width="1" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1.1 1.9h5c.1-.8.5-1.4 1.1-1.9A6 6 0 0 0 12 3z"/><path fill="currentColor" d="M9.5 17.5h5v1.6h-5zm.6 3h3.8c-.3 1-1 1.5-1.9 1.5s-1.6-.5-1.9-1.5z"/></svg>
+      Gợi ý công thức
+    </button>
+    <button class="action-btn" id="skipBtn">Đổi hợp âm</button>
+  </div>
+  <div class="actions" id="revealActions" hidden>
+    <button class="action-btn" id="replayBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4zm12.2 2.5a3.4 3.4 0 0 0-1.9-3.05v6.1A3.4 3.4 0 0 0 16.2 12zm-1.9-6.6v2.1a5.6 5.6 0 0 1 0 9v2.1a7.7 7.7 0 0 0 0-13.2z"/></svg>
+      Nghe lại
+    </button>
+    <button class="action-btn primary" id="nextBtn">Hợp âm tiếp →</button>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ================= bộ máy nhạc lý (không đụng DOM) =================
+   Cùng cách viết nốt với Từ điển hợp âm: bậc quyết định tên chữ cái,
+   nên Cm7 luôn là C–E♭–G–B♭ chứ không bao giờ thành D♯ hay A♯. */
+/* ENGINE-START */
+var LETTERS = ["C","D","E","F","G","A","B"];
+var LETTER_VN = ["Đô","Rê","Mi","Fa","Sol","La","Si"];
+var BASE_SEMI = [0,2,4,5,7,9,11];                 /* C D E F G A B */
+var DEGREE_BASE = {1:0, 2:2, 3:4, 4:5, 5:7, 6:9, 7:11, 9:14};
+
+/* intervals: [bậc, nửa cung từ nốt gốc] */
+var QUALITIES = {
+  "major": {vn:"trưởng",          intervals:[[1,0],[3,4],[5,7]]},
+  "minor": {vn:"thứ",             intervals:[[1,0],[3,3],[5,7]]},
+  "7":     {vn:"bảy át",          intervals:[[1,0],[3,4],[5,7],[7,10]]},
+  "maj7":  {vn:"trưởng bảy",      intervals:[[1,0],[3,4],[5,7],[7,11]]},
+  "m7":    {vn:"thứ bảy",         intervals:[[1,0],[3,3],[5,7],[7,10]]},
+  "dim":   {vn:"giảm",            intervals:[[1,0],[3,3],[5,6]]},
+  "aug":   {vn:"tăng",            intervals:[[1,0],[3,4],[5,8]]},
+  "sus2":  {vn:"treo 2",          intervals:[[1,0],[2,2],[5,7]]},
+  "sus4":  {vn:"treo 4",          intervals:[[1,0],[4,5],[5,7]]},
+  "add9":  {vn:"trưởng thêm 9",   intervals:[[1,0],[3,4],[5,7],[9,14]]},
+  "9":     {vn:"chín át",         intervals:[[1,0],[3,4],[5,7],[7,10],[9,14]]},
+  "69":    {vn:"6/9",             intervals:[[1,0],[3,4],[5,7],[6,9],[9,14]]},
+  "dim7":  {vn:"giảm bảy",        intervals:[[1,0],[3,3],[5,6],[7,9]]},
+  "m7b5":  {vn:"nửa giảm",        intervals:[[1,0],[3,3],[5,6],[7,10]]}
+};
+
+/* Mỗi mức là một danh sách [chất hợp âm, đuôi ký hiệu hiện trên thẻ].
+   Mức Jazz cố ý dùng ký hiệu trên lead sheet: △7 là maj7, −7 là m7,
+   ø7 nửa giảm, °7 giảm bảy, ° giảm, + tăng, sus là treo 4. */
+var LEVELS = [
+  { id:"basic", name:"Cơ bản", sub:"Trưởng · Thứ",
+    roots:["C","D","E","F","G","A","B","Bb","Eb","Ab","F#"],
+    types:[["major",""], ["minor","m"]] },
+  { id:"seven", name:"Hợp âm 7", sub:"7 · maj7 · m7",
+    roots:["C","C#","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"],
+    types:[["7","7"], ["maj7","maj7"], ["m7","m7"]] },
+  { id:"jazz", name:"Jazz", sub:"△7 · ø7 · sus · 9",
+    roots:["C","C#","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"],
+    types:[["maj7","△7"], ["m7","−7"], ["m7b5","ø7"], ["dim7","°7"],
+           ["dim","°"], ["aug","+"], ["sus4","sus"], ["sus2","sus2"],
+           ["add9","add9"], ["69","6/9"], ["9","9"]] }
+];
+
+function parseRoot(name){
+  var letter = LETTERS.indexOf(name[0]);
+  var acc = name[1] === "#" ? 1 : name[1] === "b" ? -1 : 0;
+  return {letter:letter, acc:acc, pc:(BASE_SEMI[letter] + acc + 12) % 12};
+}
+function accText(acc){
+  return acc === -2 ? "♭♭" : acc === -1 ? "♭" : acc === 1 ? "♯" : acc === 2 ? "𝄪" : "";
+}
+function noteName(letter, acc){ return LETTERS[letter] + accText(acc); }
+function degreeLabel(degree, semis){
+  var diff = semis - DEGREE_BASE[degree];
+  return accText(diff) + degree;
+}
+/* Khay nốt cho học sinh chỉ giữ cách viết sạch: không giáng/thăng kép,
+   không E♯ B♯ F♭ C♭. Hợp âm nào cần những cách viết ấy (C°7 cần B♭♭,
+   F♯maj7 cần E♯) đơn giản là không được bốc trong trò này — từ điển
+   vẫn tra được chúng đầy đủ. */
+function cleanSpelling(letter, acc){
+  if (acc < -1 || acc > 1) return false;
+  var n = noteName(letter, acc);
+  return n !== "E♯" && n !== "B♯" && n !== "F♭" && n !== "C♭";
+}
+
+/* Nốt gốc xếp quanh Đô giữa để khuông khoá Sol và tiếng đàn đều vừa. */
+function rootMidi(pc){
+  var m = 60 + pc;
+  return m > 68 ? m - 12 : m;
+}
+
+function buildChord(rootName, type){
+  var root = parseRoot(rootName), q = QUALITIES[type[0]];
+  var base = rootMidi(root.pc);
+  var notes = q.intervals.map(function(iv){
+    var degree = iv[0], semis = iv[1];
+    var letter = (root.letter + degree - 1) % 7;
+    var pc = (root.pc + semis) % 12;
+    /* dấu hoá suy ra từ chữ cái của bậc, không phải từ cao độ */
+    var acc = ((pc - BASE_SEMI[letter] + 18) % 12) - 6;
+    var midi = base + semis;
+    var octave = Math.floor((midi - acc) / 12) - 1;
+    return {
+      degree:degree, semis:semis, letter:letter, acc:acc, pc:pc, midi:midi,
+      step:octave * 7 + letter,               /* vị trí trên khuông, C0 = 0 */
+      name:noteName(letter, acc),
+      degreeLabel:degreeLabel(degree, semis)
+    };
+  });
+  return {
+    rootName:rootName, root:root, quality:type[0], suffix:type[1],
+    symbol:noteName(root.letter, root.acc) + type[1],
+    vn:LETTER_VN[root.letter] + (root.acc === 1 ? " thăng" : root.acc === -1 ? " giáng" : "") + " " + q.vn,
+    formula:notes.map(function(n){ return n.degreeLabel; }).join(" – "),
+    notes:notes,
+    key:rootName + "|" + type[1]
+  };
+}
+
+function chordPool(level){
+  var pool = [];
+  level.roots.forEach(function(r){
+    level.types.forEach(function(t){
+      var c = buildChord(r, t);
+      if (c.notes.every(function(n){ return cleanSpelling(n.letter, n.acc); })) pool.push(c);
+    });
+  });
+  return pool;
+}
+
+function shuffle(a){
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+/* Nốt gây nhiễu phải hợp lý mà không bao giờ thành đáp án đúng thứ hai:
+   mọi nốt nhiễu khác cao độ (pitch class) với từng nốt của hợp âm, nên
+   cả cách viết trùng âm kiểu D♯ thay cho E♭ cũng bị loại. Ba lớp:
+   nốt của hợp âm bị thăng/giáng nửa cung (cái bẫy kinh điển E thay
+   E♭), các bậc còn lại của gam trưởng, rồi các bậc biến đổi thường
+   gặp. Mỗi cao độ chỉ xuất hiện một lần trong khay. */
+function distractors(chord, needed){
+  var root = chord.root;
+  function spelled(letter, pc){
+    letter = ((letter % 7) + 7) % 7; pc = ((pc % 12) + 12) % 12;
+    var acc = ((pc - BASE_SEMI[letter] + 18) % 12) - 6;
+    return {letter:letter, acc:acc, pc:pc, name:noteName(letter, acc)};
+  }
+  var altered = [];
+  chord.notes.forEach(function(n){
+    altered.push(spelled(n.letter, n.pc + 1));
+    altered.push(spelled(n.letter, n.pc - 1));
+  });
+  var scale = [0,2,4,5,7,9,11].map(function(s, i){
+    return spelled(root.letter + i, root.pc + s);
+  });
+  var common = [[2,1],[2,2],[3,3],[3,4],[4,5],[4,6],[5,6],[5,7],[5,8],[6,9],[7,10],[7,11]]
+    .map(function(iv){ return spelled(root.letter + iv[0] - 1, root.pc + iv[1]); });
+  var fallback = [];
+  for (var l = 0; l < 7; l++) for (var p = 0; p < 12; p++) fallback.push(spelled(l, p));
+
+  var usedPc = {}, usedName = {}, picked = [];
+  chord.notes.forEach(function(n){ usedPc[n.pc] = 1; usedName[n.name] = 1; });
+  function take(list, max){
+    shuffle(list).forEach(function(c){
+      if (picked.length >= needed || max <= 0) return;
+      if (usedPc[c.pc] || usedName[c.name] || !cleanSpelling(c.letter, c.acc)) return;
+      usedPc[c.pc] = 1; usedName[c.name] = 1; picked.push(c); max--;
+    });
+  }
+  take(altered, Math.ceil(needed / 2));   /* đủ bẫy, nhưng khay không toàn dấu hoá */
+  take(scale, needed);
+  take(altered, needed);
+  take(common, needed);
+  take(fallback, needed);
+  return picked;
+}
+
+/* Khay luôn 9 ô (3×3) ở mọi mức, nên một màn hình giữ nguyên dáng. */
+function makeTray(chord){
+  var items = chord.notes.map(function(n, i){
+    return {name:n.name, letter:n.letter, acc:n.acc, pc:n.pc, correct:i};
+  });
+  distractors(chord, 9 - chord.notes.length).forEach(function(d){
+    items.push({name:d.name, letter:d.letter, acc:d.acc, pc:d.pc, correct:-1});
+  });
+  return shuffle(items);
+}
+/* ENGINE-END */
+
+/* ================= khung nhìn thấy thật ================= */
+function syncHeight(){
+  var h = window.innerHeight;
+  if (window.visualViewport && window.visualViewport.height)
+    h = Math.min(h, window.visualViewport.height);
+  document.documentElement.style.setProperty("--app-h", h + "px");
+}
+var heightTimer = null;
+function heightChanged(){
+  /* iOS báo xoay máy trước khi cỡ mới yên vị, nên đo lại hai nhịp. */
+  clearTimeout(heightTimer);
+  heightTimer = setTimeout(syncHeight, 60);
+  setTimeout(syncHeight, 350);
+}
+window.addEventListener("resize", heightChanged);
+window.addEventListener("orientationchange", heightChanged);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", heightChanged);
+syncHeight();
+
+/* ================= âm thanh =================
+   Một AudioContext duy nhất, chỉ dựng và đánh thức trong cú chạm của
+   người chơi (Safari iPhone chặn tiếng tự phát). Tiếng piano mượn
+   của Từ điển hợp âm; nhạc nền là một vòng pop vui vẻ phát nhỏ và
+   tự nhỏ hẳn lại mỗi khi nốt hay hợp âm vang lên, để không bao giờ
+   át tiếng cần nghe — và cũng đỡ chỏi tông với hợp âm đang đố. */
+var ctx = null, dry = null, verb = null, noiseBuf = null, bgmGain = null;
+
+function ensureAudio(){
+  if (!ctx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    var comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 4;
+    comp.attack.value = 0.004; comp.release.value = 0.24;
+    comp.connect(ctx.destination);
+    dry = ctx.createGain(); dry.gain.value = 0.92; dry.connect(comp);
+
+    verb = ctx.createConvolver();
+    var len = Math.floor(ctx.sampleRate * 1.7);
+    var impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (var ch = 0; ch < 2; ch++){
+      var d = impulse.getChannelData(ch);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    verb.buffer = impulse;
+    var wet = ctx.createGain(); wet.gain.value = 0.20;
+    verb.connect(wet); wet.connect(comp);
+
+    noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.06), ctx.sampleRate);
+    var nd = noiseBuf.getChannelData(0);
+    for (var j = 0; j < nd.length; j++) nd[j] = (Math.random() * 2 - 1) * (1 - j / nd.length);
+
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0; bgmGain.connect(comp);
+  }
+  if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume();
+  return true;
+}
+document.addEventListener("pointerdown", function(){
+  if (ctx && ctx.state !== "running" && ctx.state !== "closed") ctx.resume();
+}, true);
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && ctx && ctx.state === "suspended") ctx.resume();
+});
+
+function freqOf(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
+
+function pianoTone(midi, when, velocity){
+  var freq = freqOf(midi);
+  var duration = Math.max(1.7, Math.min(3.4, 3.6 - (midi - 36) * 0.022));
+  var filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = Math.min(8500, freq * 9 + 900);
+  filter.Q.value = 0.4;
+  var amp = ctx.createGain();
+  amp.gain.setValueAtTime(0, when);
+  amp.gain.linearRampToValueAtTime(velocity, when + 0.005);
+  amp.gain.exponentialRampToValueAtTime(velocity * 0.42, when + 0.32);
+  amp.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+  filter.connect(amp); amp.connect(dry); amp.connect(verb);
+  [[1,1,1],[2,0.52,0.62],[3,0.27,0.4],[4,0.13,0.26],[5,0.065,0.17],[6,0.035,0.12],[8,0.016,0.08]]
+  .forEach(function(p){
+    if (freq * p[0] > 12000) return;
+    var osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = freq * p[0] * (1 + (p[0] - 1) * 0.00035);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(p[1], when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + duration * p[2]);
+    osc.connect(g); g.connect(filter);
+    osc.start(when); osc.stop(when + duration + 0.05);
+  });
+  var hammer = ctx.createBufferSource(); hammer.buffer = noiseBuf;
+  var bp = ctx.createBiquadFilter(); bp.type = "bandpass";
+  bp.frequency.value = Math.min(6000, freq * 5 + 800); bp.Q.value = 0.8;
+  var hg = ctx.createGain();
+  hg.gain.setValueAtTime(velocity * 0.16, when);
+  hg.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+  hammer.connect(bp); bp.connect(hg); hg.connect(dry);
+  hammer.start(when);
+}
+
+/* Sai: tiếng "bè" trầm, ngắn, trượt xuống — khác hẳn tiếng piano
+   sáng của nốt đúng, nhưng không gắt tai học sinh. */
+function wrongSound(){
+  if (!ensureAudio()) return;
+  duckBgm(0.35);
+  var t = ctx.currentTime + 0.01;
+  var filter = ctx.createBiquadFilter();
+  filter.type = "lowpass"; filter.frequency.value = 520; filter.Q.value = 1.2;
+  var amp = ctx.createGain();
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(0.20, t + 0.012);
+  amp.gain.setValueAtTime(0.20, t + 0.13);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+  filter.connect(amp); amp.connect(dry);
+  [156, 165].forEach(function(f){
+    var osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.86, t + 0.22);
+    osc.connect(filter); osc.start(t); osc.stop(t + 0.3);
+  });
+}
+function popSound(){
+  if (!ctx) return;
+  var t = ctx.currentTime;
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(660, t);
+  osc.frequency.exponentialRampToValueAtTime(990, t + 0.07);
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  osc.connect(g); g.connect(dry); osc.start(t); osc.stop(t + 0.12);
+}
+/* Tích tắc 5 giây cuối: một tiếng gõ gỗ rất nhẹ, đủ nghe mà không gắt. */
+function tickSound(last){
+  if (!ctx) return;
+  var t = ctx.currentTime;
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = "sine"; osc.frequency.value = last ? 1560 : 1180;
+  g.gain.setValueAtTime(last ? 0.10 : 0.065, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  osc.connect(g); g.connect(dry); osc.start(t); osc.stop(t + 0.09);
+}
+function finishSound(){
+  if (!ctx) return;
+  duckBgm(1.6);
+  var t = ctx.currentTime + 0.02;
+  [72, 76, 79, 84].forEach(function(m, i){ pianoTone(m, t + i * 0.11, 0.5); });
+}
+function playNote(midi){
+  if (!ensureAudio()) return;
+  duckBgm(0.9);
+  pianoTone(midi, ctx.currentTime + 0.01, 0.62);
+}
+/* Đánh rải lên rồi (tuỳ chọn) đánh chập — chính hợp âm là tiếng
+   chuông mừng, nên tai học sinh gắn màu hợp âm với phần thưởng. */
+function playChord(notes, stepMs, withBlock, delayMs){
+  if (!ensureAudio()) return;
+  var start = ctx.currentTime + 0.03 + (delayMs || 0) / 1000;
+  var total = notes.length * stepMs / 1000 + (withBlock ? 1.4 : 0.8);
+  duckBgm(total + (delayMs || 0) / 1000);
+  notes.forEach(function(n, i){ pianoTone(n.midi, start + i * stepMs / 1000, 0.58); });
+  if (withBlock){
+    var bt = start + notes.length * stepMs / 1000 + 0.12;
+    var vel = 0.62 / Math.sqrt(notes.length / 2.2);
+    notes.forEach(function(n){ pianoTone(n.midi, bt, vel); });
+    /* một tia lấp lánh trên quãng tám của nốt gốc */
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine"; osc.frequency.value = freqOf(notes[0].midi + 24);
+    g.gain.setValueAtTime(0.05, bt);
+    g.gain.exponentialRampToValueAtTime(0.0001, bt + 0.9);
+    osc.connect(g); g.connect(dry); g.connect(verb);
+    osc.start(bt); osc.stop(bt + 1);
+  }
+}
+
+/* ---------- nhạc nền: vòng C – Am – F – G, marimba gảy nhẹ ---------- */
+var BGM = {
+  playing:false, timer:null, step:0, nextTime:0,
+  eighth:60 / 116 / 2,
+  bars:[
+    {bass:48, tones:[72,76,79,84]},   /* C  */
+    {bass:45, tones:[69,72,76,81]},   /* Am */
+    {bass:53, tones:[65,69,72,77]},   /* F  */
+    {bass:55, tones:[67,71,74,79]}    /* G  */
+  ],
+  pattern:[0,1,2,3,2,1,2,3]
+};
+function pluck(midi, when, velocity){
+  var freq = freqOf(midi);
+  [[1,1],[4,0.18]].forEach(function(p){
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine"; osc.frequency.value = freq * p[0];
+    g.gain.setValueAtTime(velocity * p[1], when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.42);
+    osc.connect(g); g.connect(bgmGain);
+    osc.start(when); osc.stop(when + 0.5);
+  });
+}
+function bassNote(midi, when){
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = "triangle"; osc.frequency.value = freqOf(midi);
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(0.13, when + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.85);
+  osc.connect(g); g.connect(bgmGain);
+  osc.start(when); osc.stop(when + 0.95);
+}
+function shaker(when){
+  var src = ctx.createBufferSource(); src.buffer = noiseBuf;
+  var hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 6500;
+  var g = ctx.createGain();
+  g.gain.setValueAtTime(0.020, when);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+  src.connect(hp); hp.connect(g); g.connect(bgmGain);
+  src.start(when);
+}
+function scheduleBgm(){
+  while (BGM.nextTime < ctx.currentTime + 0.28){
+    var bar = BGM.bars[Math.floor(BGM.step / 8) % 4];
+    var s = BGM.step % 8, t = BGM.nextTime;
+    pluck(bar.tones[BGM.pattern[s]], t, s % 2 ? 0.040 : 0.055);
+    if (s === 0) bassNote(bar.bass, t);
+    if (s === 4) bassNote(bar.bass + 7, t);
+    if (s % 2 === 1) shaker(t);
+    BGM.step++;
+    BGM.nextTime += BGM.eighth;
+  }
+}
+function startBgm(){
+  if (!ctx || BGM.playing) return;
+  BGM.playing = true; BGM.step = 0;
+  BGM.nextTime = ctx.currentTime + 0.08;
+  bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+  bgmGain.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+  BGM.timer = setInterval(scheduleBgm, 90);
+  scheduleBgm();
+  document.getElementById("musicBtn").classList.add("playing");
+}
+function stopBgm(){
+  if (!BGM.playing) return;
+  BGM.playing = false;
+  clearInterval(BGM.timer);
+  bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+  bgmGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+  document.getElementById("musicBtn").classList.remove("playing");
+}
+function duckBgm(seconds){
+  if (!ctx || !BGM.playing) return;
+  var t = ctx.currentTime;
+  bgmGain.gain.cancelScheduledValues(t);
+  bgmGain.gain.setTargetAtTime(0.14, t, 0.03);
+  bgmGain.gain.setTargetAtTime(1, t + seconds, 0.35);
+}
+
+/* ================= khuông khoá Sol cho phần đáp án =================
+   Cùng cách vẽ với Từ điển hợp âm, thu cho một khuông: Noto Music có
+   khoảng dòng 220 đơn vị phông và đường cơ sở nằm trên dòng dưới
+   cùng, nên khoá Sol rơi đúng chỗ. */
+function staffSVG(notes){
+  var SPACE = 16, bottomY = 120, topY = bottomY - SPACE * 4, bottomStep = 30; /* dòng dưới E4 */
+  function y(step){ return bottomY - (step - bottomStep) * SPACE / 2; }
+  var stepped = false;
+  for (var i = 1; i < notes.length; i++)
+    if (notes[i].step - notes[i-1].step <= 1) stepped = true;
+  var x0 = 14, chordX = 158;
+  var labelX = chordX + (stepped ? 30 : 0) + 58;
+  var x1 = labelX + 52, W = x1 + 14;
+
+  var placed = notes.map(function(n){ return {note:n, x:chordX, y:y(n.step)}; });
+  for (var p = 1; p < placed.length; p++){
+    if (placed[p].note.step - placed[p-1].note.step <= 1 && placed[p-1].x === chordX)
+      placed[p].x = chordX + 30;
+  }
+  var columns = [];
+  placed.slice().sort(function(a,b){ return b.note.step - a.note.step; }).forEach(function(pl){
+    if (!pl.note.acc) return;
+    var col = 0;
+    while (columns[col] !== undefined && Math.abs(columns[col] - pl.note.step) < 6) col++;
+    columns[col] = pl.note.step;
+    pl.accX = chordX - 28 - col * 21;
+  });
+  var labels = placed.map(function(pl){ return {pl:pl, y:pl.y}; })
+                     .sort(function(a,b){ return a.y - b.y; });
+  for (var l = 1; l < labels.length; l++)
+    if (labels[l].y - labels[l-1].y < 18) labels[l].y = labels[l-1].y + 18;
+
+  var viewTop = topY - 38, viewBottom = bottomY + 34;
+  placed.forEach(function(pl){
+    viewTop = Math.min(viewTop, pl.y - (pl.note.acc ? 42 : 13));
+    viewBottom = Math.max(viewBottom, pl.y + (pl.note.acc ? 26 : 13));
+  });
+  labels.forEach(function(lb){
+    viewTop = Math.min(viewTop, lb.y - 12);
+    viewBottom = Math.max(viewBottom, lb.y + 12);
+  });
+
+  var s = [];
+  s.push('<svg viewBox="0 ' + viewTop + ' ' + W + ' ' + (viewBottom - viewTop) +
+         '" role="img" aria-label="Khoá Sol: ' + notes.map(function(n){ return n.name; }).join(", ") + '">');
+  for (var li = 0; li < 5; li++){
+    var ly = bottomY - li * SPACE;
+    s.push('<line class="staff-line" x1="' + x0 + '" y1="' + ly + '" x2="' + x1 + '" y2="' + ly + '"/>');
+  }
+  s.push('<line class="barline" stroke-width="1.3" x1="' + (x1 - 7) + '" y1="' + topY + '" x2="' + (x1 - 7) + '" y2="' + bottomY + '"/>');
+  s.push('<rect x="' + (x1 - 4) + '" y="' + topY + '" width="4" height="' + (bottomY - topY) + '" fill="#2b2f36"/>');
+  s.push('<text class="clef" x="22" y="' + bottomY + '" font-size="' + (SPACE / 22 * 100) + '">𝄞</text>');
+
+  placed.forEach(function(pl){
+    var step = pl.note.step, lo = bottomStep, hi = bottomStep + 8, ls;
+    if (step < lo) for (ls = lo - 2; ls >= step; ls -= 2)
+      s.push('<line class="ledger" x1="' + (pl.x - 21) + '" y1="' + y(ls) + '" x2="' + (pl.x + 21) + '" y2="' + y(ls) + '"/>');
+    if (step > hi) for (ls = hi + 2; ls <= step; ls += 2)
+      s.push('<line class="ledger" x1="' + (pl.x - 21) + '" y1="' + y(ls) + '" x2="' + (pl.x + 21) + '" y2="' + y(ls) + '"/>');
+  });
+  labels.forEach(function(lb){
+    s.push('<line class="label-leader" x1="' + (lb.pl.x + 19) + '" y1="' + lb.pl.y +
+           '" x2="' + (labelX - 6) + '" y2="' + (lb.y - 1) + '"/>');
+    s.push('<text class="note-label" x="' + labelX + '" y="' + (lb.y + 6) + '">' + lb.pl.note.name + '</text>');
+  });
+  placed.forEach(function(pl){
+    var n = pl.note;
+    if (n.acc){
+      var acc = n.acc === -1 ? {g:"♭", size:67, dy:7} : {g:"♯", size:58, dy:10};
+      s.push('<text class="accidental" x="' + pl.accX + '" y="' + (pl.y + acc.dy) +
+             '" font-size="' + acc.size + '" text-anchor="middle">' + acc.g + '</text>');
+    }
+    s.push('<ellipse class="notehead" cx="' + pl.x + '" cy="' + pl.y + '" rx="12.4" ry="7.4" ' +
+           'transform="rotate(-17 ' + pl.x + ' ' + pl.y + ')"/>');
+  });
+  s.push("</svg>");
+  return s.join("");
+}
+
+/* ================= vòng chơi ================= */
+var $ = function(id){ return document.getElementById(id); };
+var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var state = {
+  level:0, score:0, streak:0, round:1, musicOn:true,
+  chord:null, tray:[], found:{}, mistakes:0, roundPoints:0,
+  locked:false, recent:[], pools:LEVELS.map(chordPool),
+  mode:"relax", relaxSnap:null,
+  timed:{phase:null, remaining:60000, deadline:0, timerId:null, transitionId:null,
+         pendingNext:false, correct:0, bestStreak:0, history:[], current:null,
+         lastTickSec:null, expanded:-1},
+  count:{phase:null, seconds:0, remaining:0, deadline:0, timerId:null, transitionIds:[],
+         holding:false, pending:null, revealStage:null, lives:3, correct:0, timeouts:0,
+         bestStreak:0, history:[], current:null, lastTickSec:null, expanded:-1}
+};
+var TIMED_MS = 60000, TIMED_BONUS = 3000, TIMED_PENALTY = 2000;
+function isTimedPlaying(){ return state.mode === "timed" && state.timed.phase === "playing"; }
+function isCountPlaying(){ return state.mode === "count" && state.count.phase === "playing"; }
+/* Giây mặc định theo mức: hợp âm jazz cần nghĩ lâu hơn trưởng/thứ.
+   Giáo viên đổi được ngay trên màn hình bắt đầu. */
+var COUNT_DEFAULTS = [10, 12, 15], COUNT_CHOICES = [8, 10, 12, 15, 20], COUNT_LIVES = 3;
+var TILE_COLORS = [0,3,1,4,2,5,1,0,3];
+var PRAISE = ["đúng rồi!", "chuẩn luôn!", "hay đấy!", "chính xác!"];
+var praiseAt = 0;
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
+  });
+}
+/* Dấu thăng/giáng nhỏ lại một chút so với chữ cái, như in trên bản nhạc. */
+function prettyName(name){
+  return esc(name).replace(/(♭♭|♭|♯)/g, '<span class="acc">$1</span>');
+}
+function wake(){
+  if (ensureAudio() && state.musicOn) startBgm();
+}
+function setFeedback(text, cls){
+  var f = $("feedback");
+  f.textContent = text;
+  f.className = "feedback" + (cls ? " " + cls : "");
+}
+function renderScore(popChip){
+  $("score").textContent = state.score;
+  $("streak").textContent = state.streak;
+  if (popChip && !reducedMotion){
+    var chip = $(popChip);
+    chip.classList.remove("pop");
+    void chip.offsetWidth;
+    chip.classList.add("pop");
+  }
+}
+
+function renderLevels(){
+  $("levels").innerHTML = LEVELS.map(function(lv, i){
+    return '<button class="level-btn" data-level="' + i + '" aria-pressed="' + (i === state.level) + '">' +
+           esc(lv.name) + "<small>" + esc(lv.sub) + "</small></button>";
+  }).join("");
+  Array.prototype.forEach.call($("levels").children, function(btn){
+    btn.addEventListener("click", function(){
+      var i = Number(btn.getAttribute("data-level"));
+      if (i === state.level) return;
+      /* Đang trong vòng tính giờ thì hàng mức đã được giấu; chốt thêm
+         ở đây để mức không bao giờ đổi giữa vòng bằng đường nào khác. */
+      if (anyRoundActive()) return;
+      wake(); popSound();
+      state.level = i; state.round = 1; state.streak = 0; state.recent = [];
+      renderLevels(); renderScore();
+      if (state.mode === "timed") enterTimedReady();
+      else if (state.mode === "count"){ state.count.seconds = COUNT_DEFAULTS[i]; enterCountReady(); }
+      else newRound();
+    });
+  });
+}
+
+function pickChord(){
+  var pool = state.pools[state.level];
+  var fresh = pool.filter(function(c){ return state.recent.indexOf(c.key) < 0; });
+  var list = fresh.length ? fresh : pool;
+  var chord = list[Math.floor(Math.random() * list.length)];
+  state.recent.push(chord.key);
+  if (state.recent.length > 5) state.recent.shift();
+  return chord;
+}
+
+function newRound(){
+  state.chord = pickChord();
+  state.tray = makeTray(state.chord);
+  state.found = {}; state.mistakes = 0; state.roundPoints = 0; state.locked = false;
+  var c = state.chord;
+
+  var sym = $("chordSymbol");
+  sym.innerHTML = prettyName(c.symbol);
+  sym.className = "chord-symbol" + (c.symbol.length >= 7 ? " xlong" : c.symbol.length >= 5 ? " long" : "");
+  $("chordVn").textContent = c.vn;
+  $("chordMeta").textContent = c.notes.length + " nốt cần tìm";
+  $("roundBadge").textContent = "Câu " + state.round;
+  $("hintBtn").disabled = false;
+  $("skipBtn").disabled = false;
+  $("skipBtn").textContent = state.mode === "count" ? "Bỏ qua · −1 ♥" :
+                             state.mode === "timed" ? "Bỏ qua" : "Đổi hợp âm";
+  if (isTimedPlaying()){
+    state.timed.current = {chord:c, status:"doing", mistakes:0};
+    state.timed.history.push(state.timed.current);
+  } else if (isCountPlaying()){
+    state.count.current = {chord:c, status:"doing", mistakes:0};
+    state.count.history.push(state.count.current);
+    startCountClock();          /* câu mới, đồng hồ riêng đầy lại */
+  }
+
+  $("slots").innerHTML = c.notes.map(function(n, i){
+    return '<div class="slot-wrap"><div class="slot" id="slot' + i + '">?</div>' +
+           '<div class="slot-degree" id="slotDeg' + i + '"></div></div>';
+  }).join("");
+
+  $("tray").innerHTML = state.tray.map(function(item, i){
+    return '<button class="tile c' + TILE_COLORS[i] + '" data-i="' + i + '"' +
+           ' style="animation-delay:' + (i * 35) + 'ms" aria-label="Nốt ' + esc(item.name) + '">' +
+           prettyName(item.name) + "</button>";
+  }).join("");
+  Array.prototype.forEach.call($("tray").children, function(btn){
+    btn.addEventListener("click", function(){ tapTile(btn, Number(btn.getAttribute("data-i"))); });
+  });
+
+  $("tray").hidden = false;
+  $("reveal").hidden = true;
+  $("playActions").hidden = false;
+  $("revealActions").hidden = true;
+  setFeedback(state.mode === "count" ? "Nhanh nào — hết giờ là tính sai!" :
+              state.mode === "timed" ? "Nhanh nào — chạm các nốt của hợp âm!" :
+              ctx ? "Chạm vào các nốt của hợp âm nhé!" :
+                    "Chạm một nốt để bắt đầu — nhạc sẽ nổi lên.");
+}
+
+function tapTile(btn, i){
+  if (state.locked || btn.disabled) return;
+  if (state.mode === "timed"){
+    if (!isTimedPlaying()) return;
+    /* Hết giờ đúng lúc chạm: đồng hồ thắng, cú chạm không tính nữa. */
+    if (timedRemaining() <= 0){ endTimed(); return; }
+  }
+  if (state.mode === "count"){
+    if (!isCountPlaying() || state.count.holding) return;
+    /* Hết giờ đúng lúc chạm nốt cuối: đồng hồ thắng, câu tính sai. */
+    if (countRemaining() <= 0){ timeoutCount(); return; }
+  }
+  wake();
+  var item = state.tray[i];
+  if (item.correct >= 0){
+    var note = state.chord.notes[item.correct];
+    state.found[item.correct] = 1;
+    btn.disabled = true;
+    btn.classList.add("correct");
+    var slot = $("slot" + item.correct);
+    slot.innerHTML = prettyName(note.name);
+    slot.classList.add("filled");
+    $("slotDeg" + item.correct).textContent =
+      note.degree === 1 ? "nốt gốc" : "bậc " + note.degreeLabel;
+    state.score += 10; state.roundPoints += 10;
+    renderScore("scoreChip");
+    playNote(note.midi);           /* nốt đúng vang đúng cao độ của nó */
+    var left = state.chord.notes.length - Object.keys(state.found).length;
+    if (left === 0){ completeRound(); return; }
+    setFeedback(note.name + (note.degree === 1 ? " là nốt gốc — " : " · bậc " + note.degreeLabel + " — ") +
+                PRAISE[praiseAt++ % PRAISE.length] + " Còn " + left + " nốt.", "good");
+  } else {
+    state.mistakes++;
+    if (state.streak){ state.streak = 0; renderScore(); }
+    btn.disabled = true;
+    btn.classList.add("wrong");
+    if (!reducedMotion){
+      btn.classList.add("shake");
+      var card = $("chordCard");
+      card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+    }
+    wrongSound();
+    if (isTimedPlaying()){
+      if (state.timed.current) state.timed.current.mistakes = state.mistakes;
+      adjustTime(-TIMED_PENALTY);
+      setFeedback(item.name + " không có trong " + state.chord.symbol + " · −2 giây!", "bad");
+      if (timedRemaining() <= 0){
+        state.locked = true;
+        state.timed.transitionId = setTimeout(endTimed, 420);
+      }
+    } else if (isCountPlaying()){
+      /* Chạm sai không kết thúc câu, không trừ giờ: chỉ mất chuỗi,
+         đồng hồ vẫn chạy như luật đã ghi. */
+      if (state.count.current) state.count.current.mistakes = state.mistakes;
+      setFeedback(item.name + " không có trong " + state.chord.symbol + " — đồng hồ vẫn chạy!", "bad");
+    } else {
+      setFeedback(item.name + " không có trong " + state.chord.symbol + " — thử lại nhé!", "bad");
+    }
+  }
+}
+
+function completeRound(){
+  state.locked = true;
+  var perfect = state.mistakes === 0;
+  var bonus = 0;
+  if (perfect){
+    state.streak++;
+    bonus = 20 + Math.min(state.streak - 1, 4) * 5;
+    state.score += bonus; state.roundPoints += bonus;
+  }
+  renderScore(perfect ? "streakChip" : "scoreChip");
+  if (isTimedPlaying()){
+    /* Trong vòng tính giờ không lật khuông, không đánh rải dài: một
+       tiếng rải thật nhanh, cộng giờ, rồi sang hợp âm kế. Phần học
+       dồn hết vào màn hình kết thúc. */
+    state.timed.correct++;
+    state.timed.bestStreak = Math.max(state.timed.bestStreak, state.streak);
+    if (state.timed.current){
+      state.timed.current.status = "done";
+      state.timed.current.mistakes = state.mistakes;
+    }
+    adjustTime(TIMED_BONUS);
+    setFeedback((perfect ? "Hoàn hảo!" : "Xong rồi!") + " +" + state.roundPoints +
+                " điểm · +3 giây", "good");
+    playChord(state.chord.notes, 55, false, 0);
+    if (perfect && !reducedMotion) confetti(10);
+    state.timed.pendingNext = true;
+    state.timed.transitionId = setTimeout(function(){
+      state.timed.transitionId = null; state.timed.pendingNext = false;
+      if (!isTimedPlaying()) return;
+      if (timedRemaining() <= 0){ endTimed(); return; }
+      state.round++;
+      newRound();
+    }, reducedMotion ? 200 : 520);
+    return;
+  }
+  if (isCountPlaying()){
+    var ct = state.count;
+    ct.correct++;
+    ct.bestStreak = Math.max(ct.bestStreak, state.streak);
+    if (ct.current){ ct.current.status = "done"; ct.current.mistakes = state.mistakes; }
+    /* Giữ đồng hồ đứng yên trong lúc chuyển câu, để nhịp máy không
+       thể báo hết giờ cho một câu vừa xếp xong. */
+    ct.holding = true; ct.pending = "next"; ct.revealStage = null;
+    ct.remaining = Math.max(0, ct.deadline - Date.now());
+    updateTimerUI();
+    $("skipBtn").disabled = true; $("hintBtn").disabled = true;
+    setFeedback((perfect ? "Hoàn hảo!" : "Xong rồi!") + " +" + state.roundPoints + " điểm", "good");
+    playChord(state.chord.notes, 55, false, 0);
+    if (perfect && !reducedMotion) confetti(10);
+    countAfter(reducedMotion ? 200 : 560, advanceCount);
+    return;
+  }
+  setFeedback(perfect ?
+    "Hoàn hảo! +" + state.roundPoints + " điểm" + (state.streak > 1 ? " · chuỗi " + state.streak : "") :
+    "Xong rồi! +" + state.roundPoints + " điểm", "good");
+  playChord(state.chord.notes, 130, true, 420);
+  if (!reducedMotion) confetti(perfect ? 26 : 14);
+
+  var c = state.chord;
+  $("revealLine").innerHTML =
+    c.notes.map(function(n){ return prettyName(n.name); }).join(" – ") +
+    ' &nbsp;<span class="formula">' + esc(c.formula) + "</span>";
+  $("staffPaper").innerHTML = staffSVG(c.notes);
+  /* để học sinh thấy ô nốt cuối cùng sáng lên rồi mới lật sang khuông */
+  setTimeout(function(){
+    $("tray").hidden = true;
+    $("reveal").hidden = false;
+    $("playActions").hidden = true;
+    $("revealActions").hidden = false;
+  }, reducedMotion ? 60 : 780);
+}
+
+function confetti(count){
+  var glyphs = ["♪","♫","★","●"];
+  var colors = ["#ffc531","#ff5d5d","#00a99a","#6d4dff","#3d9bff","#ff8ab0"];
+  var app = $("app"), height = app.clientHeight;
+  for (var i = 0; i < count; i++){
+    var el = document.createElement("span");
+    el.className = "confetti";
+    el.textContent = glyphs[i % glyphs.length];
+    el.style.left = (4 + Math.random() * 92) + "%";
+    el.style.color = colors[i % colors.length];
+    el.style.fontSize = (15 + Math.random() * 17) + "px";
+    app.appendChild(el);
+    var drift = (Math.random() - 0.5) * 130;
+    var anim = el.animate([
+      {transform:"translate(0,-20px) rotate(0deg)", opacity:1},
+      {transform:"translate(" + drift + "px," + (height * (0.55 + Math.random() * 0.4)) + "px) rotate(" +
+                 (Math.random() * 420 - 210) + "deg)", opacity:0}
+    ], {duration:1300 + Math.random() * 800, delay:Math.random() * 250,
+        easing:"cubic-bezier(.2,.7,.4,1)", fill:"forwards"});
+    anim.onfinish = (function(node){ return function(){ node.remove(); }; })(el);
+  }
+}
+
+/* ================= kiểu tính giờ: 60 giây =================
+   Đồng hồ chạy theo mốc thời gian thật (deadline) chứ không cộng dồn
+   từng nhịp, nên nhịp máy chậm hay nhanh cũng không làm sai giờ.
+   Chuyển ứng dụng giữa chừng thì vòng tự tạm dừng và giấu hợp âm;
+   quay lại bấm Tiếp tục mới chạy tiếp đúng số giây còn lại. */
+var CLOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 2h6v2.2h-2.1v1.6a8 8 0 1 1-1.8 0V4.2H9V2zm3 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm.9 2.2v3.9l3 1.8-1 1.6-3.9-2.4v-4.9h1.9z"/></svg>';
+
+function setGameVisible(v){
+  ["chordCard","slots","feedback","stage"].forEach(function(id){ $(id).hidden = !v; });
+  if (!v){ $("playActions").hidden = true; $("revealActions").hidden = true; }
+}
+function renderModes(){
+  $("relaxBtn").setAttribute("aria-pressed", String(state.mode === "relax"));
+  $("timedBtn").setAttribute("aria-pressed", String(state.mode === "timed"));
+  $("countBtn").setAttribute("aria-pressed", String(state.mode === "count"));
+}
+function anyRoundActive(){
+  return state.timed.phase === "playing" || state.timed.phase === "paused" ||
+         state.count.phase === "playing" || state.count.phase === "paused";
+}
+function clearTimedTimers(){
+  clearInterval(state.timed.timerId); state.timed.timerId = null;
+  clearTimeout(state.timed.transitionId); state.timed.transitionId = null;
+}
+function switchMode(mode){
+  if (mode === state.mode) return;
+  if (anyRoundActive()) return;      /* không đổi kiểu giữa một vòng đang chạy */
+  wake(); popSound();
+  if (mode !== "relax"){
+    /* Chỉ chụp điểm thong thả khi rời thong thả: đi thẳng từ kiểu
+       tính giờ này sang kiểu kia không được ghi đè ảnh chụp bằng 0. */
+    if (state.mode === "relax")
+      state.relaxSnap = {score:state.score, streak:state.streak, round:state.round, level:state.level};
+    clearTimedTimers(); clearCountTimers();
+    state.timed.phase = null; state.count.phase = null;
+    state.mode = mode;
+    renderModes();
+    if (mode === "timed") enterTimedReady(); else enterCountReady();
+  } else {
+    clearTimedTimers(); clearCountTimers();
+    state.mode = "relax";
+    state.timed.phase = null; state.timed.pendingNext = false;
+    state.count.phase = null; state.count.pending = null; state.count.holding = false;
+    var snap = state.relaxSnap;
+    if (snap){
+      state.score = snap.score;
+      if (snap.level === state.level){ state.streak = snap.streak; state.round = snap.round; }
+      else { state.streak = 0; state.round = 1; }
+    }
+    state.recent = [];
+    $("timerRow").hidden = true; $("panel").hidden = true;
+    $("levels").hidden = false; $("modes").hidden = false;
+    renderModes(); renderScore(); setGameVisible(true);
+    newRound();
+  }
+}
+function enterTimedReady(){
+  clearTimedTimers();
+  state.timed.phase = "ready"; state.timed.pendingNext = false;
+  state.score = 0; state.streak = 0; state.round = 1;
+  renderScore();
+  $("levels").hidden = false; $("modes").hidden = false;
+  $("timerRow").hidden = true;
+  setGameVisible(false);
+  var lv = LEVELS[state.level];
+  $("panel").innerHTML =
+    '<div class="panel-clock">' + CLOCK_SVG + "</div>" +
+    "<h2>Tính giờ 60 giây</h2>" +
+    '<p class="panel-sub">Xếp được càng nhiều hợp âm càng tốt.<br>Mức <strong>' + esc(lv.name) +
+      "</strong> — đổi mức ở hàng trên nếu muốn.</p>" +
+    '<div class="rules">' +
+      '<div class="rule"><span class="rule-badge plus">+3 giây</span> Xếp đúng một hợp âm</div>' +
+      '<div class="rule"><span class="rule-badge minus">−2 giây</span> Chạm sai một nốt</div>' +
+      '<div class="rule"><span class="rule-badge plain">Bỏ qua</span> Hợp âm khó thì bỏ qua, không trừ giờ</div>' +
+    "</div>" +
+    '<p class="panel-sub">Gợi ý công thức vẫn dùng được, nhưng đồng hồ vẫn chạy. Khuông đáp án xem lại ở cuối vòng.</p>' +
+    '<div class="panel-spacer"></div>' +
+    '<div class="panel-actions"><button class="action-btn primary" id="startTimedBtn">Bắt đầu 60 giây</button></div>';
+  $("panel").hidden = false;
+  $("startTimedBtn").addEventListener("click", startTimed);
+}
+function startTimed(){
+  wake(); popSound(); clearTimedTimers();
+  var t = state.timed;
+  t.phase = "playing"; t.remaining = TIMED_MS; t.correct = 0; t.bestStreak = 0;
+  t.history = []; t.current = null; t.expanded = -1; t.lastTickSec = null; t.pendingNext = false;
+  state.score = 0; state.streak = 0; state.round = 1; state.recent = [];
+  /* Giấu hàng mức và kiểu chơi trong lúc chạy giờ: vừa thêm chỗ cho
+     đồng hồ, vừa không ai đổi mức giữa vòng được. */
+  $("levels").hidden = true; $("modes").hidden = true; $("panel").hidden = true;
+  $("timerRow").hidden = false; $("timerDelta").hidden = false; $("lives").hidden = true;
+  setGameVisible(true); renderScore();
+  t.deadline = Date.now() + t.remaining;
+  updateTimerUI();
+  t.timerId = setInterval(tickTimer, 100);
+  newRound();
+}
+function timedRemaining(){
+  return state.timed.phase === "playing" ? state.timed.deadline - Date.now() : state.timed.remaining;
+}
+function updateTimerUI(){
+  var isCount = state.mode === "count";
+  var ms = Math.max(0, isCount ? countRemaining() : timedRemaining());
+  var total = isCount ? state.count.seconds * 1000 : TIMED_MS;
+  var sec = Math.ceil(ms / 1000);
+  $("timerNum").textContent = Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+  $("timerFill").style.width = Math.min(100, total ? ms / total * 100 : 0) + "%";
+  var urgentMs = isCount ? 3000 : 10000;
+  var lowMs = isCount ? total * 0.45 : 20000;
+  var row = $("timerRow");
+  row.classList.toggle("urgent", ms <= urgentMs);
+  row.classList.toggle("low", ms > urgentMs && ms <= lowMs);
+}
+function tickTimer(){
+  if (!isTimedPlaying()) return;
+  var ms = timedRemaining();
+  updateTimerUI();
+  if (ms <= 0){
+    /* Đang chờ một chuyển cảnh ngắn (thấy nốt sai cuối cùng) thì để
+       chính chuyển cảnh ấy kết thúc vòng. */
+    if (!state.timed.transitionId) endTimed();
+    return;
+  }
+  var sec = Math.ceil(ms / 1000);
+  if (sec > 5) state.timed.lastTickSec = null;
+  else if (sec !== state.timed.lastTickSec){
+    state.timed.lastTickSec = sec;
+    tickSound(sec === 1);
+  }
+}
+function adjustTime(delta){
+  var t = state.timed, now = Date.now();
+  /* Không chặn trần: đúng hợp âm là được trọn +3 giây như luật đã ghi,
+     kể cả khi đồng hồ tạm vượt 1:00 một chút (thanh giờ chỉ đầy hết cỡ). */
+  t.deadline = now + (t.deadline - now) + delta;
+  var badge = $("timerDelta");
+  badge.textContent = delta > 0 ? "+3s" : "−2s";
+  badge.className = "timer-delta " + (delta > 0 ? "plus" : "minus");
+  void badge.offsetWidth;
+  badge.classList.add("show");
+  updateTimerUI();
+}
+function pauseTimed(){
+  if (!isTimedPlaying()) return;
+  state.timed.remaining = Math.max(0, timedRemaining());
+  if (state.timed.remaining <= 0){ endTimed(); return; }
+  clearTimedTimers();          /* pendingNext vẫn nhớ nếu vừa xếp xong một hợp âm */
+  state.timed.phase = "paused";
+  $("timerRow").hidden = true;
+  setGameVisible(false);
+  var sec = Math.ceil(state.timed.remaining / 1000);
+  $("panel").innerHTML =
+    '<div class="panel-clock">' + CLOCK_SVG + "</div>" +
+    "<h2>Tạm dừng</h2>" +
+    '<p class="panel-sub">Còn <strong>' + sec + " giây</strong> · đã xếp đúng <strong>" +
+      state.timed.correct + " hợp âm</strong>.<br>Hợp âm đang được giấu, đồng hồ đứng yên.</p>" +
+    '<div class="panel-spacer"></div>' +
+    '<div class="panel-actions">' +
+      '<button class="action-btn primary" id="resumeBtn">Tiếp tục</button>' +
+      '<button class="action-btn" id="endEarlyBtn">Kết thúc vòng</button>' +
+    "</div>";
+  $("panel").hidden = false;
+  $("resumeBtn").addEventListener("click", resumeTimed);
+  $("endEarlyBtn").addEventListener("click", function(){ endTimed(true); });
+}
+function resumeTimed(){
+  if (state.timed.phase !== "paused") return;
+  wake(); popSound();
+  var t = state.timed;
+  t.phase = "playing";
+  t.deadline = Date.now() + t.remaining;
+  $("panel").hidden = true; $("timerRow").hidden = false;
+  setGameVisible(true);
+  $("playActions").hidden = false; $("revealActions").hidden = true;
+  updateTimerUI();
+  t.timerId = setInterval(tickTimer, 100);
+  if (t.pendingNext){
+    t.transitionId = setTimeout(function(){
+      t.transitionId = null; t.pendingNext = false;
+      if (!isTimedPlaying()) return;
+      if (timedRemaining() <= 0){ endTimed(); return; }
+      state.round++;
+      newRound();
+    }, 350);
+  }
+}
+function endTimed(early){
+  var t = state.timed;
+  if (t.phase !== "playing" && t.phase !== "paused") return;
+  clearTimedTimers();
+  t.pendingNext = false;
+  if (t.current && t.current.status === "doing") t.current.status = "unfinished";
+  t.phase = "ended"; t.expanded = -1;
+  state.locked = true;
+  $("timerRow").hidden = true;
+  $("levels").hidden = false; $("modes").hidden = false;
+  setGameVisible(false);
+  finishSound();
+  renderEndPanel(early);
+  if (t.correct > 0 && !reducedMotion) confetti(22);
+}
+function historyHTML(t){
+  return t.history.map(function(h, i){
+    var mark = h.status === "done" ? "✓" : h.status === "skipped" ? "»" :
+               h.status === "timeout" ? "✕" : "!";
+    var note = h.status === "done"
+      ? (h.mistakes === 0 ? "Hoàn hảo" : "Đúng · sai " + h.mistakes + " lần")
+      : h.status === "skipped" ? "Đã bỏ qua"
+      : h.status === "timeout" ? "Hết giờ — tính sai" : "Chưa xong";
+    var open = t.expanded === i;
+    return '<div class="history-item">' +
+      '<button class="history-btn" data-i="' + i + '" aria-expanded="' + open + '">' +
+        '<span class="history-mark ' + h.status + '">' + mark + "</span>" +
+        '<span class="history-symbol">' + prettyName(h.chord.symbol) + "</span>" +
+        '<span class="history-notes">' +
+          h.chord.notes.map(function(n){ return prettyName(n.name); }).join(" – ") +
+          "<br>" + note + " · " + esc(h.chord.formula) + "</span>" +
+        '<span class="history-chev" aria-hidden="true">⌄</span>' +
+      "</button>" +
+      (open
+        ? '<div class="history-detail"><div class="history-staff">' + staffSVG(h.chord.notes) + "</div>" +
+          '<button class="action-btn history-listen" data-listen="' + i + '">Nghe hợp âm này</button></div>'
+        : "") +
+    "</div>";
+  }).join("");
+}
+function bindHistory(t, rerender){
+  Array.prototype.forEach.call($("panel").querySelectorAll(".history-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      var i = Number(btn.getAttribute("data-i"));
+      var opening = t.expanded !== i;
+      t.expanded = opening ? i : -1;
+      rerender();
+      if (opening){ wake(); playChord(t.history[i].chord.notes, 240, true, 0); }
+    });
+  });
+  Array.prototype.forEach.call($("panel").querySelectorAll("[data-listen]"), function(btn){
+    btn.addEventListener("click", function(){
+      wake();
+      playChord(t.history[Number(btn.getAttribute("data-listen"))].chord.notes, 240, true, 0);
+    });
+  });
+}
+function renderEndPanel(early){
+  var t = state.timed;
+  var items = historyHTML(t);
+  $("panel").innerHTML =
+    "<h2>" + (early ? "Kết thúc vòng" : "Hết giờ!") + "</h2>" +
+    '<p class="panel-sub">Mức <strong>' + esc(LEVELS[state.level].name) + "</strong> · gặp " +
+      t.history.length + " hợp âm</p>" +
+    '<div class="stats">' +
+      "<div class=\"stat\"><b>" + state.score + "</b><span>Điểm</span></div>" +
+      "<div class=\"stat\"><b>" + t.correct + "</b><span>Hợp âm đúng</span></div>" +
+      "<div class=\"stat\"><b>" + t.bestStreak + "</b><span>Chuỗi hoàn hảo dài nhất</span></div>" +
+    "</div>" +
+    '<p class="history-title">Các hợp âm đã gặp — chạm để xem khuông và nghe</p>' +
+    '<div class="history">' + items + "</div>" +
+    '<div class="panel-actions">' +
+      '<button class="action-btn primary" id="againBtn">Chơi lại 60 giây</button>' +
+      '<button class="action-btn" id="backRelaxBtn">Về chơi thong thả</button>' +
+    "</div>";
+  $("panel").hidden = false;
+  bindHistory(t, function(){ renderEndPanel(early); });
+  $("againBtn").addEventListener("click", startTimed);
+  $("backRelaxBtn").addEventListener("click", function(){ switchMode("relax"); });
+}
+
+/* ================= kiểu đếm ngược: mỗi hợp âm một đồng hồ =================
+   Khác hẳn vòng 60 giây: không cộng giờ, không trừ giờ. Câu mới thì
+   đồng hồ đầy lại; hết giờ chưa xếp xong là câu đó tính sai, mất một
+   trong ba mạng, đáp án đúng sáng lên trong khay rồi hiện khuông
+   trước khi sang câu kế — học sinh luôn biết mình vừa lỡ hợp âm gì.
+   Đồng hồ chạy theo mốc thời gian thật như vòng 60 giây; trong lúc
+   chuyển câu hay hiện đáp án, holding giữ nó đứng yên để một nhịp
+   máy đến muộn không thể báo hết giờ cho câu đã xong. */
+function clearCountTimers(){
+  clearInterval(state.count.timerId); state.count.timerId = null;
+  state.count.transitionIds.forEach(clearTimeout); state.count.transitionIds = [];
+}
+function countAfter(ms, fn){ state.count.transitionIds.push(setTimeout(fn, ms)); }
+function countRemaining(){
+  var t = state.count;
+  return t.phase === "playing" && !t.holding ? t.deadline - Date.now() : t.remaining;
+}
+function renderLives(){
+  var t = state.count, html = "";
+  for (var i = 0; i < COUNT_LIVES; i++)
+    html += i < t.lives ? "♥" : '<span class="lost">♥</span>';
+  $("lives").innerHTML = html;
+  $("lives").setAttribute("aria-label", "Còn " + t.lives + " mạng");
+}
+function enterCountReady(){
+  clearCountTimers();
+  var t = state.count;
+  t.phase = "ready"; t.holding = false; t.pending = null; t.revealStage = null;
+  if (!t.seconds) t.seconds = COUNT_DEFAULTS[state.level];
+  state.score = 0; state.streak = 0; state.round = 1;
+  renderScore();
+  $("levels").hidden = false; $("modes").hidden = false;
+  $("timerRow").hidden = true;
+  setGameVisible(false);
+  var lv = LEVELS[state.level];
+  $("panel").innerHTML =
+    '<div class="panel-clock small">' + CLOCK_SVG + "</div>" +
+    "<h2>Hết giờ là sai</h2>" +
+    '<p class="panel-sub">Mức <strong>' + esc(lv.name) + "</strong> · mỗi hợp âm có <strong>" +
+      t.seconds + " giây</strong> riêng, câu mới đồng hồ đầy lại.<br>Gợi ý dùng được, đồng hồ không dừng.</p>" +
+    '<div class="seconds"><span class="seconds-label">Giây mỗi câu</span>' +
+      COUNT_CHOICES.map(function(sec){
+        return '<button class="sec-btn" data-sec="' + sec + '" aria-pressed="' +
+               (sec === t.seconds) + '">' + sec + "</button>";
+      }).join("") + "</div>" +
+    '<div class="rules">' +
+      '<div class="rule"><span class="rule-badge minus">♥♥♥</span> 3 mạng — hết giờ hoặc bỏ qua là mất 1 mạng</div>' +
+      '<div class="rule"><span class="rule-badge plain">Đáp án</span> Hết giờ, nốt đúng sáng lên kèm khuông trước câu kế</div>' +
+      '<div class="rule"><span class="rule-badge minus">Sai</span> Chạm sai chỉ mất chuỗi, không trừ giờ</div>' +
+    "</div>" +
+    '<div class="panel-spacer"></div>' +
+    '<div class="panel-actions"><button class="action-btn primary" id="startCountBtn">Bắt đầu · ' +
+      t.seconds + " giây mỗi câu</button></div>";
+  $("panel").hidden = false;
+  Array.prototype.forEach.call($("panel").querySelectorAll(".sec-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      wake(); popSound();
+      state.count.seconds = Number(btn.getAttribute("data-sec"));
+      enterCountReady();
+    });
+  });
+  $("startCountBtn").addEventListener("click", startCount);
+}
+function startCount(){
+  wake(); popSound(); clearCountTimers();
+  var t = state.count;
+  t.phase = "playing"; t.lives = COUNT_LIVES; t.correct = 0; t.timeouts = 0;
+  t.bestStreak = 0; t.history = []; t.current = null; t.expanded = -1;
+  t.holding = false; t.pending = null; t.revealStage = null; t.lastTickSec = null;
+  state.score = 0; state.streak = 0; state.round = 1; state.recent = [];
+  $("levels").hidden = true; $("modes").hidden = true; $("panel").hidden = true;
+  $("timerRow").hidden = false; $("timerDelta").hidden = true; $("lives").hidden = false;
+  setGameVisible(true); renderScore(); renderLives();
+  t.timerId = setInterval(tickCount, 100);
+  newRound();                    /* newRound đặt đồng hồ đầy cho câu đầu */
+}
+function startCountClock(){
+  var t = state.count;
+  t.holding = false; t.pending = null; t.revealStage = null; t.lastTickSec = null;
+  t.remaining = t.seconds * 1000;
+  t.deadline = Date.now() + t.remaining;
+  updateTimerUI();
+}
+function tickCount(){
+  if (!isCountPlaying() || state.count.holding) return;
+  var ms = countRemaining();
+  updateTimerUI();
+  if (ms <= 0){ timeoutCount(); return; }
+  var sec = Math.ceil(ms / 1000);
+  if (sec > 3) state.count.lastTickSec = null;
+  else if (sec !== state.count.lastTickSec){
+    state.count.lastTickSec = sec;
+    tickSound(sec === 1);
+  }
+}
+function timeoutCount(){
+  if (!isCountPlaying() || state.count.holding) return;
+  failCountRound("timeout");
+}
+/* Hết giờ hay bỏ qua đều đi một đường: tính sai, mất mạng, cho xem
+   đáp án trong khay rồi trên khuông, xong mới sang câu kế hoặc kết thúc. */
+function failCountRound(status){
+  var t = state.count;
+  if (t.holding) return;
+  t.holding = true; t.revealStage = "tray";
+  t.remaining = status === "timeout" ? 0 : Math.max(0, t.deadline - Date.now());
+  state.locked = true; state.streak = 0;
+  t.lives = Math.max(0, t.lives - 1);
+  if (status === "timeout") t.timeouts++;
+  t.pending = t.lives > 0 ? "next" : "end";
+  if (t.current){ t.current.status = status; t.current.mistakes = state.mistakes; }
+  renderScore(); renderLives(); updateTimerUI();
+  $("skipBtn").disabled = true; $("hintBtn").disabled = true;
+  wrongSound();
+
+  var c = state.chord;
+  c.notes.forEach(function(n, i){
+    if (state.found[i]) return;
+    var slot = $("slot" + i);
+    slot.innerHTML = prettyName(n.name);
+    slot.classList.add("missed");
+    $("slotDeg" + i).textContent = n.degree === 1 ? "nốt gốc" : "bậc " + n.degreeLabel;
+  });
+  Array.prototype.forEach.call($("tray").children, function(btn, i){
+    var item = state.tray[i];
+    btn.disabled = true;
+    if (item.correct >= 0 && !state.found[item.correct]) btn.classList.add("missed");
+    else if (item.correct < 0 && !btn.classList.contains("wrong")) btn.classList.add("dim");
+  });
+  setFeedback((status === "timeout" ? "Hết giờ! Câu này tính sai" : "Đã bỏ qua câu này") +
+              (t.lives > 0 ? " · còn " + t.lives + " mạng" : " · hết mạng"), "bad");
+  $("revealLine").innerHTML =
+    c.notes.map(function(n){ return prettyName(n.name); }).join(" – ") +
+    ' &nbsp;<span class="formula">' + esc(c.formula) + "</span>";
+  $("staffPaper").innerHTML = staffSVG(c.notes);
+  countAfter(1050, showCountStaff);
+  countAfter(2700, advanceCount);
+}
+function showCountStaff(){
+  if (!isCountPlaying() || !state.count.holding) return;
+  state.count.revealStage = "staff";
+  $("tray").hidden = true;
+  $("reveal").hidden = false;
+  playChord(state.chord.notes, 160, false, 0);   /* nghe màu hợp âm vừa lỡ */
+}
+function advanceCount(){
+  var t = state.count;
+  t.transitionIds = [];
+  if (!isCountPlaying()) return;
+  var pending = t.pending;
+  t.pending = null; t.revealStage = null;
+  if (pending === "end"){ endCount(false); return; }
+  if (pending === "next"){ state.round++; newRound(); }
+}
+function pauseCount(){
+  if (!isCountPlaying()) return;
+  var t = state.count;
+  /* Tạm dừng đúng lúc chạm 0: câu đó đã hết giờ thật, ghi nhận xong
+     rồi mới giấu màn hình; quay lại sẽ thấy đáp án trước khi đi tiếp. */
+  if (!t.holding && countRemaining() <= 0) timeoutCount();
+  if (!t.holding) t.remaining = Math.max(0, t.deadline - Date.now());
+  clearCountTimers();
+  t.phase = "paused";
+  $("timerRow").hidden = true;
+  setGameVisible(false);
+  $("panel").innerHTML =
+    '<div class="panel-clock">' + CLOCK_SVG + "</div>" +
+    "<h2>Tạm dừng</h2>" +
+    '<p class="panel-sub">' +
+      (t.holding
+        ? "Đang chuyển câu · còn <strong>" + t.lives + " mạng</strong> · đã đúng <strong>" + t.correct + " hợp âm</strong>."
+        : "Hợp âm này còn <strong>" + Math.ceil(t.remaining / 1000) + " giây</strong> · còn <strong>" +
+          t.lives + " mạng</strong> · đã đúng <strong>" + t.correct + " hợp âm</strong>.") +
+      "<br>Hợp âm đang được giấu, đồng hồ đứng yên.</p>" +
+    '<div class="panel-spacer"></div>' +
+    '<div class="panel-actions">' +
+      '<button class="action-btn primary" id="resumeCountBtn">Tiếp tục</button>' +
+      '<button class="action-btn" id="endCountBtn">Kết thúc vòng</button>' +
+    "</div>";
+  $("panel").hidden = false;
+  $("resumeCountBtn").addEventListener("click", resumeCount);
+  $("endCountBtn").addEventListener("click", function(){ endCount(true); });
+}
+function resumeCount(){
+  if (state.count.phase !== "paused") return;
+  wake(); popSound();
+  var t = state.count;
+  t.phase = "playing";
+  $("panel").hidden = true; $("timerRow").hidden = false;
+  setGameVisible(true);
+  $("playActions").hidden = false; $("revealActions").hidden = true;
+  t.timerId = setInterval(tickCount, 100);
+  if (t.holding){
+    /* Tiếp tục đúng chỗ đã dừng: đang xem khay đáp án thì còn khuông,
+       đang xem khuông thì xem nốt rồi đi tiếp. */
+    if (t.revealStage === "tray"){ countAfter(650, showCountStaff); countAfter(2000, advanceCount); }
+    else if (t.revealStage === "staff") countAfter(1100, advanceCount);
+    else countAfter(400, advanceCount);
+  } else {
+    t.deadline = Date.now() + t.remaining;   /* đúng số giây còn lại, kể cả giây cuối */
+  }
+  updateTimerUI();
+}
+function endCount(early){
+  var t = state.count;
+  if (t.phase !== "playing" && t.phase !== "paused") return;
+  clearCountTimers();
+  t.pending = null; t.holding = false; t.revealStage = null;
+  if (t.current && t.current.status === "doing") t.current.status = "unfinished";
+  t.phase = "ended"; t.expanded = -1;
+  state.locked = true;
+  $("timerRow").hidden = true;
+  $("levels").hidden = false; $("modes").hidden = false;
+  setGameVisible(false);
+  finishSound();
+  renderCountEndPanel(early);
+  if (t.correct > 0 && !reducedMotion) confetti(22);
+}
+function renderCountEndPanel(early){
+  var t = state.count;
+  $("panel").innerHTML =
+    "<h2>" + (early ? "Kết thúc vòng" : "Hết mạng!") + "</h2>" +
+    '<p class="panel-sub">Mức <strong>' + esc(LEVELS[state.level].name) + "</strong> · " +
+      t.seconds + " giây mỗi câu · gặp " + t.history.length + " hợp âm</p>" +
+    '<div class="stats four">' +
+      "<div class=\"stat\"><b>" + state.score + "</b><span>Điểm</span></div>" +
+      "<div class=\"stat\"><b>" + t.correct + "</b><span>Hợp âm đúng</span></div>" +
+      "<div class=\"stat\"><b>" + t.timeouts + "</b><span>Hết giờ</span></div>" +
+      "<div class=\"stat\"><b>" + t.bestStreak + "</b><span>Chuỗi dài nhất</span></div>" +
+    "</div>" +
+    '<p class="history-title">Các hợp âm đã gặp — chạm để xem khuông và nghe</p>' +
+    '<div class="history">' + historyHTML(t) + "</div>" +
+    '<div class="panel-actions">' +
+      '<button class="action-btn primary" id="againCountBtn">Chơi lại · ' + t.seconds + " giây mỗi câu</button>" +
+      '<button class="action-btn" id="changeSecBtn">Đổi số giây</button>' +
+    "</div>";
+  $("panel").hidden = false;
+  bindHistory(t, function(){ renderCountEndPanel(early); });
+  $("againCountBtn").addEventListener("click", startCount);
+  $("changeSecBtn").addEventListener("click", enterCountReady);
+}
+
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden) return;
+  if (isTimedPlaying()) pauseTimed();
+  else if (isCountPlaying()) pauseCount();
+});
+
+/* ---------- các nút ---------- */
+$("relaxBtn").addEventListener("click", function(){ switchMode("relax"); });
+$("timedBtn").addEventListener("click", function(){ switchMode("timed"); });
+$("countBtn").addEventListener("click", function(){ switchMode("count"); });
+$("pauseBtn").addEventListener("click", function(){
+  if (state.mode === "count") pauseCount(); else pauseTimed();
+});
+$("musicBtn").addEventListener("click", function(){
+  state.musicOn = !state.musicOn;
+  this.setAttribute("aria-pressed", String(state.musicOn));
+  $("musicState").textContent = state.musicOn ? "Bật" : "Tắt";
+  if (state.musicOn){ if (ensureAudio()) startBgm(); }
+  else stopBgm();
+});
+$("listenBtn").addEventListener("click", function(){
+  wake();
+  playChord(state.chord.notes, state.mode === "relax" ? 300 : 160, false, 0);
+});
+$("hintBtn").addEventListener("click", function(){
+  if (state.locked) return;
+  wake(); popSound();
+  $("chordMeta").textContent = "Công thức:  " + state.chord.formula;
+  this.disabled = true;
+});
+$("skipBtn").addEventListener("click", function(){
+  if (state.locked) return;
+  if (state.mode === "count"){
+    if (!isCountPlaying() || state.count.holding) return;
+    if (countRemaining() <= 0){ timeoutCount(); return; }
+    wake();
+    failCountRound("skipped");     /* bỏ qua cũng mất mạng, không né được đồng hồ */
+    return;
+  }
+  if (state.mode === "timed"){
+    if (!isTimedPlaying()) return;
+    if (timedRemaining() <= 0){ endTimed(); return; }
+    if (state.timed.current){
+      state.timed.current.status = "skipped";
+      state.timed.current.mistakes = state.mistakes;
+    }
+  }
+  wake(); popSound();
+  state.streak = 0; state.round++;
+  renderScore();
+  newRound();
+});
+$("replayBtn").addEventListener("click", function(){
+  wake();
+  playChord(state.chord.notes, 240, true, 0);
+});
+$("nextBtn").addEventListener("click", function(){
+  wake(); popSound();
+  state.round++;
+  newRound();
+});
+
+renderLevels();
+renderScore();
+newRound();
+</script>
+</body>
+</html>
