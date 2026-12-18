@@ -14,13 +14,15 @@
 </style>
 <style>
   /* ---------------------------------------------------------------
-     Trò chơi hợp âm — bản iPhone dọc.
+     Trò chơi hợp âm — một trang cho iPhone, iPad và máy tính.
      Một màn hình chơi trọn vẹn, không cuộn: chiều cao lấy theo
      khung nhìn thấy thật (--app-h, JS đo visualViewport) chứ không
      theo màn hình trần, vì Safari và thanh của máy chủ ăn mất một
-     phần chiều cao. Khay nốt là phần co giãn duy nhất; mọi thứ khác
-     giữ cỡ đọc được, và các mốc max-height nén phần khung trước khi
-     đụng tới cỡ nốt.
+     phần chiều cao. Bố cục gốc dưới đây là bản iPhone dọc; toàn bộ
+     phần iPad nằm ở cuối và chỉ bật khi JS gắn lớp .ipad (màn hình
+     cảm ứng cỡ lớn), nên điện thoại và panel máy tính không đổi.
+     Khay nốt là phần co giãn chính; các mốc max-height nén phần
+     khung trước khi đụng tới cỡ nốt.
      --------------------------------------------------------------- */
   :root{
     color-scheme: light dark;
@@ -75,6 +77,11 @@
   button:focus-visible{outline:3px solid var(--yellow); outline-offset:2px}
   .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
   [hidden]{display:none !important}
+  /* Hai vỏ bọc này chỉ tồn tại cho lưới iPad; trên iPhone và máy tính
+     display:contents làm chúng trong suốt, bố cục gốc giữ nguyên.
+     Khuông nhạc hiện sẵn cũng chỉ có trên iPad. */
+  .controls, .game{display:contents}
+  .ipad-staff{display:none}
 
   main{
     position:relative;
@@ -500,6 +507,249 @@
     .chord-symbol.long{font-size:44px}
     .chord-symbol.xlong{font-size:37px}
   }
+  /* ================= iPad =================
+     Chỉ bật khi JS gắn .ipad: cảm ứng là con trỏ chính (pointer:coarse)
+     và cạnh ngắn của khung thật từ 600px — iPad dọc rộng chồng lấn panel
+     máy tính, nhưng máy tính dùng chuột nên không bao giờ vào đây, và
+     iPhone thì cạnh ngắn quá nhỏ ở cả hai hướng. Màn hình rộng không
+     dùng để phóng to bản điện thoại: khuông khoá Sol hiện sẵn cạnh khay
+     (nốt chạm đúng mới hiện lên, nên không lộ đáp án), thẻ hợp âm và ô
+     nốt to hẳn để đọc từ xa hay chiếu lên tivi lớp học, và danh sách
+     cuối vòng trải theo chiều ngang. Dọc thì thẻ và khuông chung một
+     hàng trên khay lớn; ngang thì thẻ, ô đáp án, khuông ở cột trái,
+     khay chiếm trọn cột phải. */
+  html.ipad body{background-size:26px 26px}
+  html.ipad main{
+    max-width:none; gap:14px;
+    padding:
+      max(env(safe-area-inset-top, 0px), 18px)
+      max(env(safe-area-inset-right, 0px), 22px)
+      max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 18px)
+      max(env(safe-area-inset-left, 0px), 22px);
+  }
+  html.ipad .chip{height:48px; padding:0 18px; font-size:21px; gap:7px}
+  html.ipad .chip svg{width:22px; height:22px}
+  html.ipad .chip .chip-label{font-size:12.5px}
+  html.ipad .music-btn{height:48px; padding:0 16px; font-size:15px}
+  html.ipad .controls{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px; flex:0 0 auto;
+  }
+  /* Đang chạy giờ thì cả hai hàng chọn đều ẩn: vỏ bọc cũng biến mất
+     hẳn, không để lại một khoảng trống trong cột. */
+  html.ipad .controls:not(:has(> :not([hidden]))){display:none}
+  html.ipad .levels, html.ipad .modes{border-radius:20px}
+  html.ipad .level-btn{font-size:18px; padding:6px 2px 7px; border-radius:16px}
+  html.ipad .level-btn small{display:block; font-size:11.5px}
+  html.ipad .mode-btn{height:auto; min-height:52px; font-size:16px; border-radius:16px; gap:6px}
+  html.ipad .mode-btn svg{width:17px; height:17px}
+  html.ipad .timer-row{padding:8px 10px 8px 18px; border-radius:20px; gap:14px}
+  html.ipad .timer-num{font-size:38px; min-width:84px}
+  html.ipad .timer-track{height:16px}
+  html.ipad .timer-delta{font-size:18px; min-width:50px}
+  html.ipad .lives{font-size:22px}
+  html.ipad .pause-btn{width:48px; height:48px}
+  html.ipad .pause-btn svg{width:19px; height:19px}
+
+  html.ipad .game{display:grid; flex:1; min-height:0; gap:14px 18px}
+  html.ipad #chordCard{grid-area:chord}
+  html.ipad #slots{grid-area:slots}
+  html.ipad #feedback{grid-area:feedback}
+  html.ipad #stage{grid-area:stage; min-width:0}
+  html.ipad #ipadStaff{grid-area:staff}
+  html.ipad #playActions, html.ipad #revealActions{grid-area:actions}
+  html.ipad .chord-card{padding:16px 20px 15px; border-radius:26px}
+  html.ipad .chord-prompt{display:block; font-size:13.5px}
+  html.ipad .chord-symbol{font-size:72px}
+  html.ipad .chord-symbol.long{font-size:60px}
+  html.ipad .chord-symbol.xlong{font-size:51px}
+  html.ipad .chord-vn{font-size:16.5px}
+  html.ipad .chord-meta{font-size:14.5px; min-height:20px}
+  html.ipad .round-badge{font-size:12.5px; padding:4px 12px}
+  html.ipad .listen-btn{height:50px; padding:0 17px; font-size:15px}
+  html.ipad .slots{gap:10px; align-items:start}
+  html.ipad .slot-wrap{max-width:98px}
+  html.ipad .slot{height:68px; font-size:32px; border-radius:18px}
+  html.ipad .slot-degree{height:20px; font-size:12.5px; margin-top:3px}
+  html.ipad .feedback{height:28px; font-size:17px}
+  html.ipad .tray{gap:14px}
+  html.ipad .tile{font-size:41px; border-radius:24px; box-shadow:0 5px 0 var(--tile-edge, rgba(33,29,82,.25))}
+  html.ipad .tile.correct::after, html.ipad .tile.missed::after{top:8px; right:14px; font-size:19px}
+  html.ipad .tile.wrong::after{top:8px; right:14px; font-size:17px}
+  html.ipad .action-btn{height:60px; font-size:16.5px; border-radius:18px}
+  html.ipad .action-btn.primary{font-size:20px}
+
+  /* Khuông hiện sẵn là khuông đáp án luôn: khi câu kết thúc, khay vẫn
+     ở nguyên chỗ với các lựa chọn của học sinh, khuông bên cạnh đầy
+     đủ nốt kèm công thức — không lật trang, không hai khuông trùng
+     nhau. Luật và nhịp chuyển câu của JS không đổi một giây nào; nếu
+     khung co lại thành cỡ điện thoại giữa chừng, phần đáp án gốc của
+     iPhone tự hiện lại đúng chỗ. */
+  html.ipad #reveal{display:none !important}
+  html.ipad #tray[hidden]{display:grid !important}
+  html.ipad .game:has(#reveal:not([hidden])) .tile:not(.correct):not(.wrong):not(.missed){opacity:.32}
+  html.ipad .ipad-staff{
+    display:flex; flex-direction:column; gap:8px; min-height:0; min-width:0;
+    background:var(--card); border:1.5px solid var(--line); border-radius:26px;
+    padding:12px 14px 14px; box-shadow:var(--shadow);
+    transition:border-color .25s, box-shadow .25s;
+  }
+  html.ipad .ipad-staff.revealed{
+    border-color:#e3aa12;
+    box-shadow:0 3px 0 rgba(201,147,10,.40), 0 12px 26px rgba(33,29,82,.10);
+  }
+  .ipad-staff-head{
+    display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+    flex:0 0 auto; padding:0 3px;
+  }
+  .ipad-staff-title{
+    font-family:"Baloo 2", "Be Vietnam Pro", sans-serif; font-weight:800; font-size:18px;
+    line-height:1.1; white-space:nowrap;
+  }
+  .ipad-staff-state{font-size:12.5px; font-weight:700; color:var(--muted); text-align:right; line-height:1.3}
+  html.ipad .ipad-staff.revealed .ipad-staff-state{color:var(--green-deep)}
+  @media (prefers-color-scheme: dark){
+    html.ipad .ipad-staff.revealed .ipad-staff-state{color:#3ddc8e}
+  }
+  .ipad-staff-paper{
+    flex:1; min-height:0; background:var(--paper); border:1.5px solid var(--line);
+    border-radius:18px; display:grid; place-items:center; padding:6px 10px;
+  }
+  .ipad-staff-paper svg{width:100%; height:100%}
+
+  /* Bảng bắt đầu / tạm dừng / kết thúc dùng chiều ngang: luật thành
+     ba cột, danh sách hợp âm đã gặp thành lưới, nút nằm cạnh nhau. */
+  html.ipad .panel{
+    padding:22px 28px; gap:13px; border-radius:28px; justify-content:center;
+  }
+  html.ipad .panel-spacer{display:none}
+  html.ipad .panel-clock{display:grid; width:82px; height:82px}
+  html.ipad .panel-clock svg{width:46px; height:46px}
+  html.ipad .panel-clock.small{width:66px; height:66px}
+  html.ipad .panel-clock.small svg{width:38px; height:38px}
+  html.ipad .panel h2{font-size:37px}
+  html.ipad .panel-sub{font-size:16px}
+  html.ipad .rules{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px}
+  html.ipad .rule{
+    flex-direction:column; align-items:flex-start; gap:8px;
+    padding:13px 15px; font-size:14.5px; border-radius:17px;
+  }
+  html.ipad .seconds{width:min(660px, 100%); margin:0 auto; padding:9px 12px; gap:8px}
+  html.ipad .seconds-label{font-size:12.5px; flex-basis:64px}
+  html.ipad .sec-btn{height:48px; font-size:19px; border-radius:13px}
+  html.ipad .panel-actions{flex-direction:row; justify-content:center; gap:12px}
+  html.ipad .panel-actions .action-btn{width:auto; flex:0 1 360px; height:60px}
+  html.ipad .panel-actions .action-btn.primary{flex:0 1 400px; height:64px; font-size:20px}
+  html.ipad .stats{width:min(780px, 100%); margin:0 auto; gap:10px}
+  html.ipad .stat{padding:12px 6px 10px; border-radius:18px}
+  html.ipad .stat b{font-size:36px}
+  html.ipad .stats.four .stat b{font-size:34px}
+  html.ipad .stat span{font-size:12px}
+  html.ipad .history-title{font-size:14px}
+  html.ipad .history{
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    align-content:start; padding-right:4px;
+  }
+  html.ipad .history-item{min-width:0; border-radius:18px}
+  html.ipad .history-item:has(.history-detail){grid-column:1 / -1}
+  html.ipad .history-btn{min-height:66px; padding:10px 14px; gap:12px}
+  html.ipad .history-mark{width:31px; height:31px; font-size:16px}
+  html.ipad .history-symbol{font-size:24px; min-width:88px}
+  html.ipad .history-notes{font-size:14px}
+  html.ipad .history-staff{height:205px; width:min(740px, 100%); margin:0 auto}
+  html.ipad .history-listen{width:min(740px, 100%); margin:8px auto 0; height:50px}
+
+  /* Dọc: thẻ hợp âm và khuông chung hàng đầu, khay lớn ở giữa. */
+  html.ipad-portrait main{max-width:1040px}
+  html.ipad-portrait .game{
+    grid-template-columns:1.12fr .88fr;
+    grid-template-rows:clamp(182px, calc(var(--app-h) * .20), 242px) auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chord staff"
+      "slots slots"
+      "feedback feedback"
+      "stage stage"
+      "actions actions";
+  }
+  html.ipad-portrait .chord-card{align-items:center}
+  html.ipad-portrait .tray{width:min(740px, 100%); align-self:center}
+  html.ipad-portrait #playActions, html.ipad-portrait #revealActions{
+    width:min(740px, 100%); justify-self:center;
+  }
+
+  /* Ngang: cột trái là đề bài và khuông, cột phải là khay chạm. */
+  html.ipad-landscape main{max-width:1360px; gap:12px}
+  html.ipad-landscape .game{
+    grid-template-columns:minmax(350px, .9fr) 1.1fr;
+    grid-template-rows:auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chord stage"
+      "slots stage"
+      "staff stage"
+      "feedback actions";
+    gap:12px 18px;
+  }
+  html.ipad-landscape .chord-symbol{font-size:66px}
+  html.ipad-landscape .chord-symbol.long{font-size:56px}
+  html.ipad-landscape .chord-symbol.xlong{font-size:48px}
+  html.ipad-landscape .slot{height:62px; font-size:30px}
+  html.ipad-landscape .feedback{
+    height:auto; min-height:28px; white-space:normal; line-height:1.3;
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  @media (min-width:1100px){
+    html.ipad-landscape .history{grid-template-columns:repeat(3, 1fr)}
+  }
+  /* iPad Pro ngang còn thừa chiều cao: cho nốt và thẻ to thêm. */
+  @media (min-height:900px){
+    html.ipad-landscape .chord-symbol{font-size:78px}
+    html.ipad-landscape .chord-symbol.long{font-size:66px}
+    html.ipad-landscape .chord-symbol.xlong{font-size:56px}
+    html.ipad-landscape .slot{height:72px; font-size:34px}
+    html.ipad-landscape .tile{font-size:47px}
+    html.ipad-landscape .action-btn{height:66px}
+  }
+  /* Khung thật thấp (Safari và thanh máy chủ ăn chiều cao, iPad mini
+     ngang): nén khung và thẻ trước, khay vẫn là phần lớn nhất. */
+  @media (max-height:740px){
+    html.ipad-landscape main{gap:10px; padding-top:12px; padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 12px)}
+    html.ipad-landscape .chip, html.ipad-landscape .music-btn{height:44px}
+    html.ipad-landscape .level-btn{font-size:16.5px; padding:4px 2px 5px}
+    html.ipad-landscape .mode-btn{min-height:47px; font-size:15.5px}
+    html.ipad-landscape .timer-num{font-size:34px}
+    html.ipad-landscape .game{gap:10px 16px}
+    html.ipad-landscape .chord-card{padding:11px 18px 10px}
+    html.ipad-landscape .chord-symbol{font-size:58px}
+    html.ipad-landscape .chord-symbol.long{font-size:50px}
+    html.ipad-landscape .chord-symbol.xlong{font-size:43px}
+    html.ipad-landscape .chord-vn{font-size:15px}
+    html.ipad-landscape .listen-btn{height:46px}
+    html.ipad-landscape .slot{height:55px; font-size:28px}
+    html.ipad-landscape .slot-degree{height:18px}
+    html.ipad-landscape .tile{font-size:37px}
+    html.ipad-landscape .action-btn{height:54px}
+    html.ipad-landscape .panel{padding:16px 24px; gap:10px}
+    html.ipad-landscape .panel-clock{width:64px; height:64px}
+    html.ipad-landscape .panel-clock svg{width:37px; height:37px}
+    html.ipad-landscape .panel-clock.small{width:54px; height:54px}
+    html.ipad-landscape .panel h2{font-size:32px}
+    html.ipad-landscape .rule{padding:10px 13px; font-size:13.5px}
+    html.ipad-landscape .panel-actions .action-btn{height:54px}
+    html.ipad-landscape .panel-actions .action-btn.primary{height:58px}
+    html.ipad-landscape .stat b{font-size:30px}
+    html.ipad-landscape .history-staff{height:172px}
+  }
+  @media (max-height:880px){
+    html.ipad-portrait .game{
+      grid-template-rows:clamp(164px, calc(var(--app-h) * .195), 200px) auto auto minmax(0, 1fr) auto;
+      gap:11px 16px;
+    }
+    html.ipad-portrait .chord-symbol{font-size:63px}
+    html.ipad-portrait .chord-symbol.long{font-size:54px}
+    html.ipad-portrait .chord-symbol.xlong{font-size:46px}
+    html.ipad-portrait .slot{height:60px}
+    html.ipad-portrait .tile{font-size:37px}
+  }
+
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
   }
@@ -523,6 +773,7 @@
     </button>
   </div>
 
+  <div class="controls" id="controls">
   <nav class="levels" id="levels" aria-label="Mức độ"></nav>
 
   <nav class="modes" id="modes" aria-label="Kiểu chơi">
@@ -539,6 +790,7 @@
       Đếm ngược
     </button>
   </nav>
+  </div>
 
   <div class="timer-row" id="timerRow" hidden>
     <span class="timer-num" id="timerNum" role="timer" aria-label="Thời gian còn lại">1:00</span>
@@ -552,6 +804,7 @@
 
   <section class="panel" id="panel" hidden></section>
 
+  <div class="game" id="game">
   <section class="chord-card" id="chordCard">
     <div class="chord-main">
       <p class="chord-prompt">Gồm những nốt nào?</p>
@@ -579,6 +832,14 @@
     </div>
   </section>
 
+  <aside class="ipad-staff" id="ipadStaff" aria-label="Khuông nhạc đang xếp">
+    <div class="ipad-staff-head">
+      <span class="ipad-staff-title">Khuông nhạc</span>
+      <span class="ipad-staff-state" id="ipadStaffState"></span>
+    </div>
+    <div class="ipad-staff-paper" id="ipadStaffPaper"></div>
+  </aside>
+
   <div class="actions" id="playActions">
     <button class="action-btn" id="hintBtn">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc531" stroke="#d99a06" stroke-width="1" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1.1 1.9h5c.1-.8.5-1.4 1.1-1.9A6 6 0 0 0 12 3z"/><path fill="currentColor" d="M9.5 17.5h5v1.6h-5zm.6 3h3.8c-.3 1-1 1.5-1.9 1.5s-1.6-.5-1.9-1.5z"/></svg>
@@ -592,6 +853,7 @@
       Nghe lại
     </button>
     <button class="action-btn primary" id="nextBtn">Hợp âm tiếp →</button>
+  </div>
   </div>
 </main>
 
@@ -772,16 +1034,46 @@ function makeTray(chord){
 }
 /* ENGINE-END */
 
-/* ================= khung nhìn thấy thật ================= */
+/* ================= khung nhìn thấy thật và nhận diện iPad =================
+   Bài học từ Từ điển hợp âm: đo khung nhìn thấy thật chứ không đo màn
+   hình trần (Safari và thanh máy chủ ăn chiều cao), và nghe cả resize
+   lẫn orientationchange rồi đo lại sau khi iOS yên vị — thiếu một
+   trong hai là xoay máy xong bố cục cũ ở lại và khuông bị cắt.
+   iPad được nhận bằng cảm ứng kết hợp kích thước, không chỉ chiều
+   rộng: con trỏ chính là ngón tay (pointer:coarse), có cảm ứng thật,
+   và cạnh ngắn của khung từ 600px. Panel máy tính của giáo viên rộng
+   bằng iPad dọc nhưng dùng chuột nên không bao giờ bị kéo sang bố cục
+   máy tính bảng; iPhone thì cạnh ngắn quá nhỏ ở cả hai hướng; iPad
+   chia đôi màn hình (Split View hẹp) rơi về bố cục điện thoại vừa tay.
+   Đổi bố cục chỉ gắn/gỡ lớp CSS và vẽ lại khuông hiện sẵn từ chính
+   trạng thái đang chơi: hợp âm, nốt đã chọn, điểm, mạng, chuỗi và mốc
+   đồng hồ (deadline) không hề bị đụng tới, nên xoay máy giữa vòng
+   tính giờ không mất câu và đồng hồ không chạy sai. */
+var layoutKey = "", layoutChangeHandler = null;
 function syncHeight(){
-  var h = window.innerHeight;
+  var h = window.innerHeight, w = window.innerWidth, layoutH = h;
   if (window.visualViewport && window.visualViewport.height)
     h = Math.min(h, window.visualViewport.height);
   document.documentElement.style.setProperty("--app-h", h + "px");
+  /* Nhận diện theo khung bố cục, không theo phần đang phóng to bằng
+     hai ngón tay, kẻo chụm tay một cái là bố cục nhảy. */
+  var isIpad = window.matchMedia("(pointer: coarse)").matches &&
+               navigator.maxTouchPoints > 0 && Math.min(w, layoutH) >= 600;
+  var key = !isIpad ? "phone" : w > layoutH ? "ipad-landscape" : "ipad-portrait";
+  if (key !== layoutKey){
+    layoutKey = key;
+    var root = document.documentElement;
+    root.classList.toggle("ipad", isIpad);
+    root.classList.toggle("ipad-portrait", key === "ipad-portrait");
+    root.classList.toggle("ipad-landscape", key === "ipad-landscape");
+    if (layoutChangeHandler) layoutChangeHandler();
+  }
 }
 var heightTimer = null;
 function heightChanged(){
-  /* iOS báo xoay máy trước khi cỡ mới yên vị, nên đo lại hai nhịp. */
+  /* Đo ngay, rồi đo lại hai nhịp: iOS báo xoay máy trước khi cỡ mới
+     yên vị, và thanh Safari có thể trượt vào sau đó một chút. */
+  syncHeight();
   clearTimeout(heightTimer);
   heightTimer = setTimeout(syncHeight, 60);
   setTimeout(syncHeight, 350);
@@ -1033,47 +1325,63 @@ function duckBgm(seconds){
    Cùng cách vẽ với Từ điển hợp âm, thu cho một khuông: Noto Music có
    khoảng dòng 220 đơn vị phông và đường cơ sở nằm trên dòng dưới
    cùng, nên khoá Sol rơi đúng chỗ. */
-function staffSVG(notes){
+function staffSVG(notes, layoutNotes){
+  /* layoutNotes (khuông hiện sẵn trên iPad): khung, chỗ nốt, cột dấu
+     hoá và nhãn được tính theo cả hợp âm, nhưng chỉ nốt trong notes
+     mới được vẽ — nốt đúng hiện lên đúng chỗ của nó, khuông không
+     nhảy cỡ, và nốt chưa tìm không lộ ra. Không có layoutNotes thì
+     y hệt cách vẽ cũ. */
+  var ref = layoutNotes || notes;
   var SPACE = 16, bottomY = 120, topY = bottomY - SPACE * 4, bottomStep = 30; /* dòng dưới E4 */
   function y(step){ return bottomY - (step - bottomStep) * SPACE / 2; }
   var stepped = false;
-  for (var i = 1; i < notes.length; i++)
-    if (notes[i].step - notes[i-1].step <= 1) stepped = true;
+  for (var i = 1; i < ref.length; i++)
+    if (ref[i].step - ref[i-1].step <= 1) stepped = true;
   var x0 = 14, chordX = 158;
   var labelX = chordX + (stepped ? 30 : 0) + 58;
   var x1 = labelX + 52, W = x1 + 14;
 
-  var placed = notes.map(function(n){ return {note:n, x:chordX, y:y(n.step)}; });
-  for (var p = 1; p < placed.length; p++){
-    if (placed[p].note.step - placed[p-1].note.step <= 1 && placed[p-1].x === chordX)
-      placed[p].x = chordX + 30;
+  var refPlaced = ref.map(function(n){ return {note:n, x:chordX, y:y(n.step)}; });
+  for (var p = 1; p < refPlaced.length; p++){
+    if (refPlaced[p].note.step - refPlaced[p-1].note.step <= 1 && refPlaced[p-1].x === chordX)
+      refPlaced[p].x = chordX + 30;
   }
   var columns = [];
-  placed.slice().sort(function(a,b){ return b.note.step - a.note.step; }).forEach(function(pl){
+  refPlaced.slice().sort(function(a,b){ return b.note.step - a.note.step; }).forEach(function(pl){
     if (!pl.note.acc) return;
     var col = 0;
     while (columns[col] !== undefined && Math.abs(columns[col] - pl.note.step) < 6) col++;
     columns[col] = pl.note.step;
     pl.accX = chordX - 28 - col * 21;
   });
-  var labels = placed.map(function(pl){ return {pl:pl, y:pl.y}; })
-                     .sort(function(a,b){ return a.y - b.y; });
-  for (var l = 1; l < labels.length; l++)
-    if (labels[l].y - labels[l-1].y < 18) labels[l].y = labels[l-1].y + 18;
+  var refLabels = refPlaced.map(function(pl){ return {pl:pl, y:pl.y}; })
+                           .sort(function(a,b){ return a.y - b.y; });
+  for (var l = 1; l < refLabels.length; l++)
+    if (refLabels[l].y - refLabels[l-1].y < 18) refLabels[l].y = refLabels[l-1].y + 18;
+  refLabels.forEach(function(lb){ lb.pl.labelY = lb.y; });
+
+  var placed = notes.map(function(n){
+    var rp = refPlaced[ref.indexOf(n)];
+    return rp ? {note:n, x:rp.x, y:rp.y, accX:rp.accX, labelY:rp.labelY}
+              : {note:n, x:chordX, y:y(n.step), labelY:y(n.step)};
+  });
+  var labels = placed.map(function(pl){ return {pl:pl, y:pl.labelY}; });
 
   var viewTop = topY - 38, viewBottom = bottomY + 34;
-  placed.forEach(function(pl){
+  refPlaced.forEach(function(pl){
     viewTop = Math.min(viewTop, pl.y - (pl.note.acc ? 42 : 13));
     viewBottom = Math.max(viewBottom, pl.y + (pl.note.acc ? 26 : 13));
   });
-  labels.forEach(function(lb){
+  refLabels.forEach(function(lb){
     viewTop = Math.min(viewTop, lb.y - 12);
     viewBottom = Math.max(viewBottom, lb.y + 12);
   });
 
   var s = [];
   s.push('<svg viewBox="0 ' + viewTop + ' ' + W + ' ' + (viewBottom - viewTop) +
-         '" role="img" aria-label="Khoá Sol: ' + notes.map(function(n){ return n.name; }).join(", ") + '">');
+         '" role="img" aria-label="' + (notes.length
+           ? "Khoá Sol: " + notes.map(function(n){ return n.name; }).join(", ")
+           : "Khoá Sol trống") + '">');
   for (var li = 0; li < 5; li++){
     var ly = bottomY - li * SPACE;
     s.push('<line class="staff-line" x1="' + x0 + '" y1="' + ly + '" x2="' + x1 + '" y2="' + ly + '"/>');
@@ -1114,7 +1422,7 @@ var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matche
 var state = {
   level:0, score:0, streak:0, round:1, musicOn:true,
   chord:null, tray:[], found:{}, mistakes:0, roundPoints:0,
-  locked:false, recent:[], pools:LEVELS.map(chordPool),
+  locked:false, staffRevealed:false, recent:[], pools:LEVELS.map(chordPool),
   mode:"relax", relaxSnap:null,
   timed:{phase:null, remaining:60000, deadline:0, timerId:null, transitionId:null,
          pendingNext:false, correct:0, bestStreak:0, history:[], current:null,
@@ -1161,6 +1469,25 @@ function renderScore(popChip){
   }
 }
 
+/* Khuông hiện sẵn trên iPad: chỉ nốt đã chạm đúng mới có mặt, nên nó
+   nối khay nốt với bản nhạc mà không lộ đáp án. Câu kết thúc (xếp
+   xong, hết giờ, bỏ qua ở Đếm ngược) thì đầy đủ nốt kèm công thức.
+   Vẽ lại luôn đi từ trạng thái hiện tại, nên xoay máy giữa câu hay
+   giữa lúc hiện đáp án đều ra đúng khuông đó. */
+function renderIpadStaff(){
+  if (!state.chord) return;
+  var all = state.chord.notes;
+  var shown = state.staffRevealed ? all
+    : all.filter(function(n, i){ return state.found[i]; });
+  $("ipadStaffPaper").innerHTML = staffSVG(shown, all);
+  $("ipadStaff").classList.toggle("revealed", state.staffRevealed);
+  $("ipadStaffState").textContent = state.staffRevealed
+    ? "Đáp án · " + state.chord.formula
+    : shown.length ? shown.length + "/" + all.length + " nốt"
+                   : "Nốt đúng sẽ hiện lên đây";
+}
+layoutChangeHandler = renderIpadStaff;
+
 function renderLevels(){
   $("levels").innerHTML = LEVELS.map(function(lv, i){
     return '<button class="level-btn" data-level="' + i + '" aria-pressed="' + (i === state.level) + '">' +
@@ -1197,6 +1524,7 @@ function newRound(){
   state.chord = pickChord();
   state.tray = makeTray(state.chord);
   state.found = {}; state.mistakes = 0; state.roundPoints = 0; state.locked = false;
+  state.staffRevealed = false;
   var c = state.chord;
 
   var sym = $("chordSymbol");
@@ -1236,6 +1564,7 @@ function newRound(){
   $("reveal").hidden = true;
   $("playActions").hidden = false;
   $("revealActions").hidden = true;
+  renderIpadStaff();
   setFeedback(state.mode === "count" ? "Nhanh nào — hết giờ là tính sai!" :
               state.mode === "timed" ? "Nhanh nào — chạm các nốt của hợp âm!" :
               ctx ? "Chạm vào các nốt của hợp âm nhé!" :
@@ -1268,6 +1597,7 @@ function tapTile(btn, i){
       note.degree === 1 ? "nốt gốc" : "bậc " + note.degreeLabel;
     state.score += 10; state.roundPoints += 10;
     renderScore("scoreChip");
+    renderIpadStaff();
     playNote(note.midi);           /* nốt đúng vang đúng cao độ của nó */
     var left = state.chord.notes.length - Object.keys(state.found).length;
     if (left === 0){ completeRound(); return; }
@@ -1305,6 +1635,7 @@ function tapTile(btn, i){
 
 function completeRound(){
   state.locked = true;
+  state.staffRevealed = true; renderIpadStaff();
   var perfect = state.mistakes === 0;
   var bonus = 0;
   if (perfect){
@@ -1406,7 +1737,7 @@ function confetti(count){
 var CLOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 2h6v2.2h-2.1v1.6a8 8 0 1 1-1.8 0V4.2H9V2zm3 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm.9 2.2v3.9l3 1.8-1 1.6-3.9-2.4v-4.9h1.9z"/></svg>';
 
 function setGameVisible(v){
-  ["chordCard","slots","feedback","stage"].forEach(function(id){ $(id).hidden = !v; });
+  ["game","chordCard","slots","feedback","stage","ipadStaff"].forEach(function(id){ $(id).hidden = !v; });
   if (!v){ $("playActions").hidden = true; $("revealActions").hidden = true; }
 }
 function renderModes(){
@@ -1777,6 +2108,7 @@ function failCountRound(status){
   t.pending = t.lives > 0 ? "next" : "end";
   if (t.current){ t.current.status = status; t.current.mistakes = state.mistakes; }
   renderScore(); renderLives(); updateTimerUI();
+  state.staffRevealed = true; renderIpadStaff();
   $("skipBtn").disabled = true; $("hintBtn").disabled = true;
   wrongSound();
 
