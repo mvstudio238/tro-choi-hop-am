@@ -753,11 +753,30 @@
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
   }
+
+  /* Nút về trang chủ: thành viên của thanh trên cùng, trang không cuộn nên
+     nó luôn ở góc trái và xa hẳn khay nốt. Để vừa một hàng trên iPhone,
+     nút nhạc chỉ còn biểu tượng với Bật/Tắt và các ô điểm nén nhẹ lại;
+     chữ Điểm/Chuỗi vẫn giữ, iPad rộng thì mọi thứ trở lại như cũ. */
+  .mv-home{display:flex;align-items:center;gap:5px;height:40px;padding:0 11px;flex:0 0 auto;background:var(--ink);color:#fff;border:1.5px solid var(--ink);border-radius:999px;font-weight:800;font-size:13px;line-height:1;text-decoration:none;white-space:nowrap;box-shadow:0 2px 0 rgba(33,29,82,.18);-webkit-tap-highlight-color:transparent}
+  .mv-home span{font-size:17px;line-height:1}
+  .mv-home:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+  html:not(.ipad) .topbar{gap:5px}
+  html:not(.ipad) .mv-home{padding:0 9px;font-size:12.5px;gap:4px}
+  html:not(.ipad) .chip{padding:0 6px;gap:3px;font-size:15px}
+  html:not(.ipad) .chip .chip-label{font-size:10.5px}
+  html:not(.ipad) .chip svg{width:16px;height:16px}
+  html:not(.ipad) .music-btn{padding:0 7px;gap:4px;font-size:0}
+  html:not(.ipad) .music-btn .state{font-size:10.5px;padding:2.5px 6px}
+  @media (max-width:360px){.mv-home{padding:0 9px;font-size:12.5px}}
+  html.ipad .mv-home{height:48px;padding:0 16px;font-size:14.5px}
+
 </style>
 </head>
 <body>
 <main id="app">
   <div class="topbar">
+    <a class="mv-home" href="https://mvstudio238.github.io/" aria-label="Về trang chủ Công cụ hỗ trợ học nhạc"><span aria-hidden="true">⌂</span> Trang chủ</a>
     <div class="chip" id="scoreChip" title="Điểm">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc531" stroke="#d99a06" stroke-width="1.2" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>
       <span class="chip-label">Điểm</span><span id="score">0</span>
